@@ -1,0 +1,133 @@
+# Catálogo
+
+Inventario de todo lo que usa y ofrece el proyecto. **Consúltalo antes de crear algo nuevo** y actualízalo en el mismo cambio que añada, mueva o borre una pieza. Marca con ⚠️ lo que tenga duplicados pendientes (ver deuda en `progress.md`). Hoy no hay ninguno.
+
+## Dependencias
+
+### JavaScript (`package.json`)
+| Paquete | Versión | Uso |
+|---|---|---|
+| `react`, `react-dom` | ^18.3 | Interfaz |
+| `@tauri-apps/api` | ^2.13 | `invoke`, ventana, webview (solo desde `lib/host.ts`) |
+| `@tauri-apps/plugin-dialog` | ^2.9 | Diálogos abrir/guardar (solo desde `lib/host.ts`) |
+| `vite`, `@vitejs/plugin-react` | ^6.4 / ^4.7 | Dev server y build (puerto 1420) |
+| `typescript` | ^7.1 | Tipado (`npm run build` hace `tsc --noEmit`) |
+| `@tauri-apps/cli` | ^2.13 | `npm run tauri dev/build` |
+
+| `esbuild` | ^0.25 | Empaqueta las pruebas para Node (`scripts/test.mjs`, `scripts/perf.mjs`) |
+
+Fuera de `package.json`: Python 3 + `playwright` (pip) y Chrome para `tests/ui/run.py`.
+
+### Rust (`src-tauri/Cargo.toml`)
+| Crate | Uso |
+|---|---|
+| `tauri` 2 | Shell nativo, IPC |
+| `tauri-plugin-dialog` 2 | Diálogos nativos |
+| `tauri-build` 2 | Build script |
+
+APIs del navegador en las que se apoya el núcleo: `CompressionStream`/`DecompressionStream` (gzip, deflate), `TextEncoder`/`TextDecoder`, Web Workers con buffers transferibles.
+
+## Sistemas
+
+| Sistema | Dónde | Qué ofrece | Reutilízalo para |
+|---|---|---|---|
+| Parser tolerante | `core/parser.ts` → `parse(bytes)` | Índice `Parsed` en arrays tipados, `Issue[]` con línea/columna | Cualquier validación de texto JSON (también valores sueltos: `Doc.validateValue`) |
+| Detección por capas | `core/detect.ts` → `detect()`, `reapply()` | Quita y repone BOM, UTF-16, gzip, zlib, Base64; clasifica el payload (`looksBinary` evita tomar datos cifrados por texto) | Añadir capas nuevas (AES en fase 2) |
+| Modelo de documento | `core/doc.ts` → `class Doc` | Filas visibles, expansión, búsqueda, tablas, rutas, Newtonsoft, edición por splice, deshacer/rehacer, serializar | Cualquier operación sobre el documento abierto |
+| RPC con el worker | `core/worker.ts` + `lib/rpc.ts` → `core.*` | Llamadas asíncronas tipadas al `Doc`, transfiere `Uint8Array` | Toda nueva operación del núcleo: añadir en `api` (worker) **y** en `core` (rpc) |
+| Host | `lib/host.ts` | Abrir, guardar, guardar como, archivo de arranque, título, arrastrar, cierre, portapapeles, `store` | Todo lo que dependa de Tauri o del navegador |
+| Persistencia ligera | `lib/host.ts` → `store`; `hooks/useStoredState` | `localStorage` con prefijo `jv.` (tema, idioma, ancho del panel, recientes) | Cualquier preferencia: usa `useStoredState`, no `store` a mano |
+| Valores JSON escritos por el usuario | `lib/jsonValue.ts` | Tipos de editor (`EType`), validación de números, texto → literal | Todo campo que edite un valor |
+| Avisos | `hooks/useToast.ts` | `useToast()`, `makeCopier()` | Mensajes breves y "copiado" |
+| i18n | `lib/i18n.ts` → `translate`, `useT`, `LangCtx` | Diccionarios `es`/`en` con variables `{n}` | Todo texto visible |
+| Lista virtual | `components/VirtualList.tsx` | Filas de altura fija, scroll escalado para millones de filas, cabecera fija | Cualquier lista o tabla larga |
+| Temas | `src/styles.css` | Variables CSS (`--bg`, `--k`, `--str`…) y `data-theme` en `<html>` | Colores nuevos: añadir variable, no hex sueltos |
+| Guardado seguro | `src-tauri/src/main.rs` → `write_file` | `.bak`, temporal + rename atómico | Cualquier escritura a disco |
+
+## Módulos y API pública
+
+### `src/core/`
+- **`types.ts`**: `PathSeg`, `Row`, `NodeDetail`, `DocInfo`, `EditOp`, `SearchOpts`, `SearchResult`, `Cell`, `TableInfo`, `TableRow`, `Issue`. Contrato entre worker y UI: todo tipo que cruce `rpc` va aquí.
+- **`parser.ts`**: `T_NULL…T_OBJ`, `isContainer`, `parse`, `computeLineStarts`, `lineOf`, `colOf`, `decodeRaw`, `decodeStringToken`, `quoteJson`.
+- **`detect.ts`**: `LayerType`, `PayloadKind`, `Detection`, `detect`, `reapply`, `gzip`/`gunzip`, `deflate`/`inflate`, `encodeBase64`, `encodeUtf16`.
+- **`doc.ts`** (`Doc`): `load`, `children`, `keyOf`, `isTable`, `rows`, `row`, `indexOfId`, `toggle`, `expandAll`, `reveal`, `path`, `detail`, `rawText`, `prettyText`, `resolveRef`, `search`, `tableInfo`, `tableRows`, `lines`, `fullText`, `hexRows`, `serialize`, `validateValue`, `apply`, `doUndo`, `doRedo`, `output`, `info`. Internos útiles: `shortTypeName` (`$type` → nombre corto), `spliceBytes` (función del módulo), `skipWsComments`, `splice`/`doSplice`, `commitStructure` (tras cada reparse).
+- **`worker.ts`**: tabla `api` de métodos expuestos; `formatText` crea un `Doc` temporal para formatear texto suelto.
+
+### `src/lib/`
+- **`rpc.ts`**: objeto `core` con un método por cada entrada de `api`.
+- **`host.ts`**: `isTauri`, `readPath`, `openDialog`, `saveToPath`, `saveAsDialog`, `webDownload`, `startupPath`, `setTitle`, `onNativeDrop`, `onCloseRequested`, `forceClose`, `copyText`, `store`.
+- **`paths.ts`**: `jsonPath`, `csharpPath`, `selectTokenPath`, `formatPath`, `PathFormat`, `PATH_FORMATS` (lista única para menús y panel; un formato nuevo se añade solo aquí).
+- **`format.ts`**: `fmtBytes`, `baseName`, `ellipsis`.
+- **`jsonValue.ts`**: `EType`, `ETYPES`, `NUM_RE`, `isNumberText`, `etypeOf`, `etypeLabelKey`, `toJsonLiteral` (tipo elegido), `inferJsonLiteral` (tipo deducido, celdas).
+- **`drag.ts`**: `startHorizontalDrag(e, onMove)`.
+- **`i18n.ts`**: `Lang`, `TKey`, `translate`, `LangCtx`, `useT`.
+
+### `src/hooks/`
+- **`useStoredState(key, init)`**: `useState` persistente.
+- **`useRecentFiles()`**: `{ recent, add, remove }`, máximo 8.
+- **`useToast()`** y **`makeCopier(show, label)`**.
+- **`useGlobalShortcuts({ open, save, find, findNext, undo, redo })`**: Ctrl+O/S/F/Z/Y, F3.
+
+### `src/components/`
+| Componente | Qué es |
+|---|---|
+| `TreeView` | Árbol virtualizado con teclado; handle `TreeHandle` |
+| `TableView` | Tabla de un array de objetos, orden por columna, edición en celda |
+| `TextView` | Texto completo con números de línea y error; handle `gotoLine` |
+| `DetailPanel` | Panel del nodo seleccionado: valor, tipo, clave, ruta, Newtonsoft |
+| `VirtualList` | Ver Sistemas |
+| `Highlight` | Resalta coincidencias de búsqueda en un texto |
+| `Modal`, `ConfirmModal`, `JsonEditModal` | Diálogos; `JsonEditModal` valida JSON en vivo |
+| `HexView`, `IssuesPanel`, `ContextMenu` (`Misc.tsx`) | Vista hex, lista de errores/avisos, menú contextual (`MenuItem`) |
+| `Icon` (`Icon.tsx`) | `Icon` + diccionario de trazos `I` |
+| `StatusBar`, `InfoBar`, `SearchBox`, `Welcome` | Barra inferior, barra de formato/errores, buscador, pantalla inicial |
+| `App.tsx` | Estado global, barra de herramientas, abrir/guardar, navegación, menú contextual, teclado del árbol |
+
+### `src-tauri/src/main.rs`
+Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `path`, `backup`), `startup_file()`. Permisos en `capabilities/default.json`.
+
+## Utilidades (busca aquí antes de escribir una)
+
+| Necesito… | Usa | Dónde |
+|---|---|---|
+| Formatear un tamaño en bytes | `fmtBytes` | `lib/format.ts` |
+| Nombre de archivo de una ruta | `baseName` | `lib/format.ts` |
+| Recortar un texto con "…" | `ellipsis` | `lib/format.ts` |
+| Convertir texto del usuario a literal JSON | `toJsonLiteral` / `inferJsonLiteral` | `lib/jsonValue.ts` |
+| Saber si un nodo es array u objeto | `isContainer(t)` | `core/parser.ts` |
+| Arrastrar para redimensionar | `startHorizontalDrag` | `lib/drag.ts` |
+| Copiar y avisar | `makeCopier` | `hooks/useToast.ts` |
+| Guardar una preferencia en estado React | `useStoredState` | `hooks/useStoredState.ts` |
+| Recorrer los formatos de ruta | `PATH_FORMATS` | `lib/paths.ts` |
+| Validar un trozo de JSON | `core.validate(text)` | `rpc.ts` → `Doc.validateValue` |
+| Formatear/minificar texto suelto | `core.formatText(text, pretty)` | `rpc.ts` → `worker.ts` |
+| Escapar un string a JSON | `quoteJson` | `core/parser.ts` |
+| Decodificar un string del buffer | `decodeStringToken` | `core/parser.ts` |
+| Offset → línea / columna | `lineOf`, `colOf` | `core/parser.ts` |
+| Nombre corto de un `$type` | `shortTypeName` | `core/doc.ts` (privado) |
+| Sustituir un rango de bytes | `spliceBytes` | `core/doc.ts` (privado) |
+| Ruta de un nodo como texto | `formatPath(f, segs)` | `lib/paths.ts` |
+| Comprimir / descomprimir | `gzip`, `gunzip`, `deflate`, `inflate` | `core/detect.ts` |
+| Base64 / UTF-16 | `encodeBase64`, `encodeUtf16` | `core/detect.ts` |
+| Copiar al portapapeles | `copyText` | `lib/host.ts` |
+| Guardar una preferencia | `store.get/set` | `lib/host.ts` |
+| Traducir un texto | `useT()` / `translate` | `lib/i18n.ts` |
+
+## Pruebas y scripts
+
+| Archivo | Qué hace | Cómo se lanza |
+|---|---|---|
+| `tests/harness.ts` | `eq()` y `done()` comunes a todas las pruebas | — |
+| `tests/core.test.ts` | Núcleo: parser, errores, edición, capas, deshacer/rehacer, detección | `npm test` |
+| `tests/lib.test.ts` | Utilidades: rutas, literales JSON, formato | `npm test` |
+| `tests/perf.ts` + `tests/gen.cjs` | Rendimiento con un archivo generado (400.000 jugadores ≈ 114 MB) | `npm run perf` |
+| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto (`--big`: 114 MB) | `npm run test:ui` |
+| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav` | — |
+| `scripts/test.mjs`, `scripts/perf.mjs` | Lanzadores de las pruebas con esbuild | — |
+| `scripts/build-windows-cross.sh` | Compilación cruzada del `.exe` desde Linux (MinGW; necesita `WebView2Loader.dll` al lado) | — |
+| `.github/workflows/build-release.yml` | CI en Windows: typecheck, pruebas, build MSVC, metadatos del `.exe`, zip portable y Release | PR y push a `main` |
+| `packaging/LEEME.txt` | LEEME del zip portable (`{{VERSION}}` se sustituye) | — |
+
+Un archivo `tests/<nombre>.test.ts` nuevo entra solo en `npm test`; un escenario de interfaz nuevo es una función más en `SCENARIOS` de `tests/ui/run.py`.
+
+Archivos de prueba para el usuario (fuera del repo): `Json Visualizer\Pruebas\01…15` + `LEEME_PRUEBAS.txt`.

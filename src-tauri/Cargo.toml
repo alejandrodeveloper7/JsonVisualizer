@@ -1,0 +1,21 @@
+[package]
+name = "json-visualizer"
+version = "0.1.1"
+description = "Visor y editor de JSON y partidas guardadas"
+edition = "2021"
+authors = ["alejandrodeveloper7"]
+repository = "https://github.com/alejandrodeveloper7/JsonVisualizer"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

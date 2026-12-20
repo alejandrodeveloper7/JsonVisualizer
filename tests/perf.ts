@@ -1,0 +1,10 @@
+import { Doc } from '../src/core/doc'; import { detect } from '../src/core/detect'; import fs from 'fs';
+(async()=>{ const b=new Uint8Array(fs.readFileSync(process.argv[2])); let t=performance.now();
+const det=await detect(b); const d=new Doc(); d.load('big',b.length,det); console.log('load ms',Math.round(performance.now()-t),'nodes',d.p.count, 'parse', Math.round(d.parseMs));
+t=performance.now(); d.toggle(d.children(0)[1],true); console.log('expand 400k',Math.round(performance.now()-t),'vis',d.vis.length);
+t=performance.now(); const r=d.search('potion',{keys:true,values:true,caseSensitive:false}); console.log('search',Math.round(performance.now()-t),r.ids.length,r.capped);
+t=performance.now(); d.rows(200000,60); console.log('rows',Math.round(performance.now()-t));
+const pl=d.children(0)[1]; t=performance.now(); const ti=d.tableInfo(pl); console.log('tableInfo',Math.round(performance.now()-t),ti.cols);
+t=performance.now(); d.tableRows(pl,0,50,ti.cols,'name',true); console.log('table sort',Math.round(performance.now()-t));
+t=performance.now(); d.apply({op:'setValue',id:d.children(pl)[5],text:'1'}); console.log('edit+reparse',Math.round(performance.now()-t), 'vis', d.vis.length);
+console.log('mem MB', Math.round(process.memoryUsage().rss/1e6)); })();

@@ -1,0 +1,53 @@
+# Errores ya cometidos
+
+Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes de empezar una tarea.
+
+## E-001 · Guardar dejaba el documento sin datos (buffer "detached") — 2026-12-19
+- **Qué pasó:** tras guardar, el documento en el worker quedaba vacío.
+- **Causa:** `output()` devolvía el mismo `Uint8Array` que usaba el `Doc` cuando no había capas, y el worker lo **transfiere** al hilo de UI con `postMessage(..., [buffer])`, que deja el original inservible.
+- **Arreglo:** `Doc.output()` devuelve una copia si el buffer es el propio (`out.slice()`).
+- **Regla:** nunca transfieras un buffer que el núcleo sigue usando. Todo lo que devuelva el worker como `Uint8Array` debe ser un buffer nuevo.
+
+## E-002 · La marca de error en el margen salía desalineada — 2026-12-19
+- **Causa:** choque de nombres de clase CSS entre el margen de líneas y otro elemento.
+- **Regla:** usa nombres de clase específicos por componente (prefijo del componente) y busca en `styles.css` antes de crear uno.
+
+## E-003 · "Falta una coma" señalaba la línea siguiente — 2026-12-19
+- **Causa:** el error se reportaba en el token inesperado (inicio de la línea siguiente) y no donde falta la coma.
+- **Arreglo:** código `e_missing_comma_eol` que apunta al final de la línea anterior. Cubierto en `tests/core.test.ts` ("missing comma line/col").
+- **Regla:** los mensajes de error deben apuntar donde el usuario tiene que escribir, no donde el parser se dio cuenta. Añade un test con línea y columna.
+
+## E-004 · Las pruebas de interfaz buscaban textos en español — 2026-12-19
+- **Causa:** los selectores de Playwright dependían de los textos visibles y la interfaz arrancó en inglés.
+- **Regla:** fija el idioma en las pruebas (`localStorage jv.lang`) o usa selectores que no dependan del texto.
+
+## E-005 · No se pudo probar el `.exe` en un emulador de Windows — 2026-12-19
+- **Qué pasó:** Wine no logró arrancar la app en el entorno de desarrollo; se entregó sin haberla abierto en Windows.
+- **Regla:** cualquier cambio en `src-tauri/` o en la build se considera sin verificar hasta que el usuario confirme que arranca. Dilo explícitamente al entregar. (La v0.1.0 arrancó bien en el Windows del usuario el 2026-12-20.)
+
+## E-006 · Archivos grandes no se podían copiar al PC del usuario — 2026-12-19
+- **Causa:** límite de tamaño al copiar archivos a la carpeta del usuario.
+- **Arreglo:** el archivo de 100 MB se entregó comprimido (`.json.gz`), que la app abre directamente.
+- **Regla:** entrega archivos grandes comprimidos.
+
+## E-007 · Código duplicado entre componentes — detectado 2026-12-20
+- **Qué pasó:** `fmtBytes` copiada en dos sitios y dos conversiones texto → JSON con reglas distintas (una acepta `NaN`, la otra no), así que la tabla y el panel se comportan diferente con el mismo valor.
+- **Causa:** se escribió una utilidad local en cada componente en vez de buscar una existente.
+- **Arreglo (2026-12-20):** todo unificado en `lib/format.ts`, `lib/jsonValue.ts`, `lib/drag.ts` y `hooks/` (ver `progress.md`).
+- **Regla:** consulta `docs/catalog.md` → "Utilidades" antes de escribir un helper.
+
+## E-008 · Un `sed` sobre un patrón con barras borró la línea equivocada — 2026-12-20
+- **Qué pasó:** al quitar `baseName` de `host.ts` con `sed`, el patrón con `\\/` escapado a mano casó y reemplazó la línea entera por basura; lo detectó `tsc`.
+- **Regla:** para cambios de varias líneas o con barras y comillas, edita con una herramienta de reemplazo exacto y ejecuta `npm run typecheck` justo después.
+
+## E-009 · Una prueba "aleatoria" fallaba 1 de cada 10 veces y escondía un bug real — 2026-12-20
+- **Qué pasó:** la prueba `entropy` genera 4 KB aleatorios. Si el primer byte salía `{`, `[` o `<`, el archivo se detectaba como JSON roto o XML en vez de cifrado. Un save cifrado de verdad podía abrirse como "JSON con error en la línea 1".
+- **Causa:** `looksLikeJsonStart` y la detección de XML miraban solo el primer carácter.
+- **Arreglo:** `looksBinary()` en `detect.ts`: si los primeros 4 KB tienen más bytes de control de los que tendría un texto algo dañado, no es JSON ni XML. Pruebas fijas para `{`, `[` y `<` delante de datos aleatorios; 1.000 ejecuciones seguidas sin fallo.
+- **Regla:** una prueba que falla "a veces" es un bug hasta que se demuestre lo contrario. Repite la prueba en bucle para reproducirlo y añade el caso concreto como prueba fija.
+
+## E-010 · Renombrar justo después de cambiar de nodo renombraba el nodo anterior — 2026-12-20
+- **Qué pasó:** en la prueba de interfaz, clic en `playTimeSeconds` + F2 + escribir renombró `settingsJson`, el nodo seleccionado antes. Pasaba en 3 de cada 4 ejecuciones tras cerrar el diálogo de JSON embebido.
+- **Causa:** el panel de detalles pide el nodo nuevo al worker de forma asíncrona; mientras llega sigue mostrando el anterior, y F2, el foco y "Aplicar" actuaban sobre ese.
+- **Arreglo:** `DetailPanel` solo es editable cuando el detalle cargado es el del nodo seleccionado (`fresh`). Un F2 o Intro pedido antes espera a que llegue. Las teclas pulsadas en ese intervalo se pierden, pero nunca cambian otro nodo.
+- **Regla:** todo lo que se edita a partir de una respuesta del worker comprueba que la respuesta corresponde a lo que el usuario tiene seleccionado ahora. En las pruebas de interfaz, espera a que el campo tenga el foco y el valor esperado antes de escribir.

@@ -1,0 +1,26 @@
+{
+  "$id": "1",
+  "$type": "Game.Data.SaveData, Assembly-CSharp",
+  "version": 12,
+  "player": {
+    "$id": "2",
+    "$type": "Game.Data.PlayerData, Assembly-CSharp",
+    "name": "Aria",
+    "level": 27,
+    "health": 84.5,
+    "isAlive": true,
+    "lastCheckpoint": null,
+    "position": { "x": 12.5, "y": 0.0, "z": -3.75 },
+    "inventory": [
+      { "item": "sword_iron", "qty": 1, "durability": 0.82, "equipped": true },
+      { "item": "potion_health", "qty": 5, "durability": 1.0, "equipped": false },
+      { "item": "arrow", "qty": 42, "durability": 1.0, "equipped": false },
+      { "item": "map_fragment", "qty": 3, "equipped": false, "note": "Found in the cave" }
+    ],
+    "stats": { "str": 14, "dex": 11, "int": 8, "speed": NaN }
+  },
+  "companion": { "$ref": "2" },
+  "settingsJson": "{\"volume\":0.8,\"lang\":\"es\",\"keys\":{\"jump\":\"Space\"}}",
+  "achievements": ["first_blood", "explorer", "hoarder"],
+  "playTimeSeconds": 98234
+}

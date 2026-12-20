@@ -1,0 +1,58 @@
+/// <reference lib="webworker" />
+import { Doc } from './doc';
+import { detect } from './detect';
+
+let doc: Doc | null = null;
+
+type Msg = { id: number; m: string; a: any[] };
+
+const api: Record<string, (...a: any[]) => any> = {
+  async open(name: string, bytes: Uint8Array) {
+    const det = await detect(bytes);
+    const d = new Doc();
+    d.load(name, bytes.length, det);
+    doc = d;
+    return d.info();
+  },
+  info: () => doc!.info(),
+  rows: (s: number, c: number) => doc!.rows(s, c),
+  toggle: (id: number, open?: boolean) => { doc!.toggle(id, open); return doc!.vis.length; },
+  expandAll: (id: number, open: boolean) => { const ok = doc!.expandAll(id, open); return { ok, vis: doc!.vis.length }; },
+  reveal: (id: number) => { const i = doc!.reveal(id); return { i, vis: doc!.vis.length }; },
+  indexOf: (id: number) => doc!.indexOfId(id),
+  detail: (id: number) => (id >= 0 && id < doc!.p.count ? doc!.detail(id) : null),
+  raw: (id: number) => doc!.rawText(id),
+  pretty: (id: number) => doc!.prettyText(id),
+  resolveRef: (r: string) => doc!.resolveRef(r),
+  search: (q: string, o: any) => doc!.search(q, o),
+  tableInfo: (id: number) => doc!.tableInfo(id),
+  tableRows: (id: number, s: number, c: number, cols: string[], sc: string | null, desc: boolean) => doc!.tableRows(id, s, c, cols, sc, desc),
+  lines: (s: number, c: number) => doc!.lines(s, c),
+  fullText: () => doc!.fullText(),
+  hexRows: (s: number, c: number) => doc!.hexRows(s, c),
+  validate: (t: string) => doc!.validateValue(t),
+  apply: (op: any) => { const r = doc!.apply(op); return { ...r, info: doc!.info() }; },
+  undo: () => { doc!.doUndo(); return doc!.info(); },
+  redo: () => { doc!.doRedo(); return doc!.info(); },
+  async output() { return await doc!.output(); },
+  markSaved: () => { doc!.savedVersion = doc!.version; return doc!.info(); },
+  formatText: (text: string, pretty: boolean) => {
+    const d = new Doc();
+    d.load('', text.length, { layers: [], payload: new TextEncoder().encode(text), kind: 'json' });
+    if (d.p.error) return { ok: false, error: { code: d.p.error.code, line: d.p.error.line, col: d.p.error.col, extra: d.p.error.extra } };
+    return { ok: true, text: new TextDecoder().decode(d.serialize(0, pretty ? (doc?.indentUnit || '  ') : null, '\n')) };
+  },
+  parent: (id: number) => doc!.p.parent[id],
+  children: (id: number) => Array.from(doc!.children(id)),
+};
+
+self.onmessage = async (e: MessageEvent<Msg>) => {
+  const { id, m, a } = e.data;
+  try {
+    const r = await api[m](...a);
+    if (r instanceof Uint8Array) (self as unknown as Worker).postMessage({ id, r }, [r.buffer]);
+    else (self as unknown as Worker).postMessage({ id, r });
+  } catch (err) {
+    (self as unknown as Worker).postMessage({ id, err: String((err as Error)?.stack || err) });
+  }
+};
