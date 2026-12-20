@@ -77,3 +77,21 @@ Formato: contexto → decisión → motivo → consecuencias. Las decisiones no 
 - **Decisión:** el código vive en `alejandrodeveloper7/JsonVisualizer` (privado). `.github/workflows/build-release.yml` compila en Windows con MSVC en cada PR y en cada push a `main`; si la versión de `tauri.conf.json` no tiene aún su etiqueta `v<versión>`, publica una Release con `JsonVisualizer-<versión>-portable-win64.zip`.
 - **Motivo:** historial, copia de seguridad y builds reproducibles. Es el mismo flujo que HueGroups.
 - **Consecuencias:** para publicar una versión basta con subir la versión en `package.json`, `tauri.conf.json` y `Cargo.toml` (el workflow falla si no coinciden) y fusionar en `main`. La build MSVC no necesita `WebView2Loader.dll`. `scripts/build-windows-cross.sh` queda para compilar desde Linux sin pasar por GitHub.
+
+## ADR-017 · Fase 2: la app busca el esquema de cifrado, el usuario solo pone la clave (2026-12-20)
+- **Alternativas:** pedir modo, IV y forma de clave explícitos; solo AES-CBC.
+- **Decisión:** `unlock.ts` prueba los esquemas habituales en Unity (AES-CBC/ECB/GCM, IV delante/fijo/ceros/derivado/igual a la clave, clave en texto/hex/Base64/SHA-256/PBKDF2, relleno PKCS#7 o ceros, y XOR) y acepta el primero cuyo resultado reconoce `detect()`. Las opciones avanzadas (sal, IV, iteraciones, modo) solo acotan la búsqueda.
+- **Motivo:** el usuario eligió "AES flexible + XOR". Quien depura un save suele saber la clave, pero no siempre el resto.
+- **Consecuencias:** una clave mala no inventa nada: si ningún esquema da algo reconocible, se dice así. Se prueban dos bloques antes de descifrar entero, así que buscar es rápido incluso en archivos grandes.
+
+## ADR-018 · AES puro en TypeScript para ECB/CBC; WebCrypto para GCM y PBKDF2 (2026-12-20)
+- **Motivo:** WebCrypto no tiene ECB, lanza excepción con relleno incorrecto y no permite descifrar solo los primeros bloques. Una implementación de unas 150 líneas, comprobada con los vectores de FIPS-197 y contra Node, lo permite.
+- **Consecuencias:** sin dependencias nuevas. GCM (autenticado) y PBKDF2 sí usan `crypto.subtle`.
+
+## ADR-019 · Al guardar se reutiliza el IV en CBC y se genera un nonce nuevo en GCM (2026-12-20)
+- **Decisión:** CBC/ECB/XOR vuelven a cifrar con el mismo IV, así que guardar sin cambios da el mismo archivo byte a byte. En GCM con el nonce delante se genera uno nuevo.
+- **Motivo:** el juego lee el IV del propio archivo, así que cualquiera vale. En GCM reutilizar un nonce con la misma clave rompe la seguridad del esquema; en CBC solo revela si el principio del save cambió, aceptable en una herramienta de depuración.
+
+## ADR-020 · La clave nunca se guarda (2026-12-20)
+- **Decisión:** la clave vive en el estado de `UnlockPanel` mientras se escribe y en el `Layer` del worker mientras el archivo está abierto. No va a `localStorage`, ni a recientes, ni a `DocInfo`.
+- **Consecuencias:** al volver a abrir el archivo hay que escribirla otra vez.

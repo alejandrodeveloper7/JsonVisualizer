@@ -17,7 +17,8 @@ Qué hace
 - Al guardar solo cambia lo que has editado: se mantienen el formato, el orden y los comentarios.
 - La primera vez que guardas un archivo en cada sesión se crea una copia del original: nombre.json.bak.
 - Detecta saves en Base64, gzip o zlib y los guarda en ese mismo formato.
-- Los saves binarios (BinaryFormatter, cifrados, etc.) se detectan y se ven en hexadecimal. Abrirlos como árbol está previsto para las fases 2 y 3.
+- Saves cifrados: si conoces la clave del juego, escríbela en la pantalla del archivo cifrado. Se prueban solos AES-CBC, ECB, GCM y XOR (clave como texto, hex, Base64, SHA-256 o contraseña con PBKDF2 + sal). Al guardar se vuelve a cifrar igual. La clave no se guarda.
+- Los saves binarios (BinaryFormatter, etc.) se detectan y se ven en hexadecimal. Abrirlos como árbol está previsto para la fase 3.
 - Modo claro u oscuro y español o inglés: botones arriba a la derecha.
 
 Atajos

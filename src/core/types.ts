@@ -1,5 +1,10 @@
 import type { Issue } from './parser';
 import type { LayerType, PayloadKind } from './detect';
+import type { IvSource, Padding } from './cipher';
+
+export type CipherMode = 'aes-cbc' | 'aes-ecb' | 'aes-gcm' | 'xor';
+/** The only value in this file: the cipher list shared by the worker and the key form. */
+export const CIPHER_MODES: CipherMode[] = ['aes-cbc', 'aes-ecb', 'aes-gcm', 'xor'];
 
 export type PathSeg = { k: string } | { i: number };
 
@@ -62,6 +67,19 @@ export interface DocInfo {
   indent: string | null;
   editable: boolean;
   rootType: number;
+  /** How the file was decrypted, when it was. Never carries the key. */
+  cipher: CipherInfo | null;
+}
+
+export interface CipherInfo { mode: CipherMode; keyForm: string; ivSource: IvSource; padding: Padding; }
+
+/** What the user types to open an encrypted save. Only `key` is required. */
+export interface UnlockInput {
+  key: string;
+  salt?: string;
+  iv?: string;
+  iterations?: number;
+  mode?: CipherMode | 'auto';
 }
 
 export type EditOp =
