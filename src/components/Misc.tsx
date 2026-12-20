@@ -3,8 +3,12 @@ import { core } from '../lib/rpc';
 import type { DocInfo, Issue } from '../core/types';
 import { VirtualList } from './VirtualList';
 import { useT } from '../lib/i18n';
+import { UnlockPanel } from './UnlockPanel';
 
-export function HexView({ info }: { info: DocInfo }) {
+/** Kinds that may be an encrypted save, so the key form is offered. */
+const MAY_BE_ENCRYPTED = new Set(['encrypted', 'binary', 'text']);
+
+export function HexView({ info, onUnlocked }: { info: DocInfo; onUnlocked: (info: DocInfo) => void }) {
   const t = useT();
   const msgKey = info.kind === 'binaryformatter' ? 'unsupported_binaryformatter' : info.kind === 'encrypted' ? 'unsupported_encrypted' : 'unsupported_generic';
   return (
@@ -12,6 +16,7 @@ export function HexView({ info }: { info: DocInfo }) {
       <div className="unsupported">
         <h2>{t('unsupported_title', { k: t('k_' + info.kind) })}</h2>
         <p>{t(msgKey)}</p>
+        {MAY_BE_ENCRYPTED.has(info.kind) && <UnlockPanel onUnlocked={onUnlocked} />}
       </div>
       <VirtualList className="hex" count={Math.ceil(info.payloadSize / 16)} rowHeight={20}
         render={(i, top) => <HexRow key={i} i={i} top={top} />} />

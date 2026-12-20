@@ -41,6 +41,14 @@
 4. Si `kind === 'json'`, `Doc.load()` llama a `parse()` y construye el índice. Si no, la UI muestra la vista Hex.
 5. La UI recibe `DocInfo` y pide filas con `core.rows(start, count)` según el scroll.
 
+## Flujo: abrir un save cifrado
+
+1. `detect()` clasifica el archivo como `encrypted` (o `binary`/`text` si es pequeño) y la vista Hex muestra `UnlockPanel`.
+2. `core.unlock({ key, salt?, iv?, iterations?, mode? })` → el worker reintenta los bytes que guardó en `open()` con `unlockDetection()`.
+3. `unlock()` genera candidatos (forma de clave × modo × origen del IV × relleno), descarta en dos bloques los que dan ruido y acepta el primero cuyo resultado reconoce `detect()` (JSON primero). Si el archivo es Base64 de algo cifrado, quita antes el Base64.
+4. La detección resultante es `capas externas + { type: 'aes-cbc', cipher } + capas internas`, y se abre como cualquier JSON.
+5. Al guardar, `reapply()` llama a `encryptWith()` para esa capa. La clave vive solo en el worker (en el `Layer`); `DocInfo.cipher` lleva el esquema sin la clave.
+
 ## Modelo de nodos (parser.ts)
 
 Árbol **en preorden** sobre arrays tipados, sin objetos por nodo:
