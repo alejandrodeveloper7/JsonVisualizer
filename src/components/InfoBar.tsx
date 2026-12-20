@@ -1,0 +1,26 @@
+import { useMemo } from 'react';
+import type { DocInfo } from '../core/types';
+import { useT } from '../lib/i18n';
+import { Icon, I } from './Icon';
+
+/** Detected format pipeline (Base64 → gzip → JSON) and the errors/warnings chip. */
+export function InfoBar({ info, onToggleIssues }: { info: DocInfo; onToggleIssues: () => void }) {
+  const t = useT();
+  const pipeline = useMemo(() => [...info.layers.map(l => t('l_' + l)), t('k_' + info.kind)], [info, t]);
+  const err = info.error;
+  return (
+    <div className="infobar">
+      <span className="pipeline" title={t('pipeline_hint')}>
+        <small>{t('detected')}</small>
+        {pipeline.map((p, k) => <span key={k}>{k > 0 && <span className="arr">→</span>}<span className="layer">{p}</span></span>)}
+      </span>
+      {info.kind === 'json' && (
+        <button className={'issuechip ' + (err ? 'bad' : info.warningCount ? 'warn' : 'good')} onClick={onToggleIssues}>
+          <Icon d={err || info.warningCount ? I.warn : I.ok} size={14} />
+          {err ? `${t('line_col', { l: err.line, c: err.col })} · ${t(err.code, { x: err.extra || '' })}`
+            : info.warningCount ? `${info.warningCount} ${info.warningCount === 1 ? t('warning') : t('warnings')}` : t('no_issues')}
+        </button>
+      )}
+    </div>
+  );
+}

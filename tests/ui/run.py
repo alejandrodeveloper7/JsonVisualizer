@@ -1,0 +1,163 @@
+"""UI tests with Playwright against the Vite dev server (npm run test:ui).
+
+Starts `npm run dev` on port 1420 if nothing is listening there, runs every scenario,
+saves screenshots in /tmp/jv-shots and exits with 1 if any check fails.
+Options: --big also opens a generated 114 MB file; --only NAME runs one scenario.
+Needs: pip install playwright, and Chrome at /usr/bin/google-chrome (or set JV_CHROME).
+"""
+import asyncio, base64, gzip, json, os, socket, subprocess, sys, time
+from pathlib import Path
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+FIX = ROOT / 'tests' / 'fixtures'
+SHOTS = Path('/tmp/jv-shots'); SHOTS.mkdir(exist_ok=True)
+URL = 'http://localhost:1420/'
+CHROME = os.environ.get('JV_CHROME', '/usr/bin/google-chrome')
+OPEN_LABEL = {'es': ('Abrir archivo…', 'Abrir'), 'en': ('Open file…', 'Open')}
+
+failures: list[str] = []
+
+def check(cond, msg):
+    print(('ok   ' if cond else 'FAIL ') + msg)
+    if not cond: failures.append(msg)
+
+class App:
+    """One page of the app with the helpers every scenario uses."""
+    def __init__(self, page, lang):
+        self.pg, self.lang, self.errors = page, lang, []
+        page.on('pageerror', lambda e: self.errors.append(str(e)))
+        page.on('console', lambda m: self.errors.append('console: ' + m.text) if m.type == 'error' else None)
+
+    async def start(self, theme='light'):
+        await self.pg.goto(URL)
+        await self.pg.evaluate(f"localStorage.setItem('jv.lang', '\"{self.lang}\"'); localStorage.setItem('jv.theme', '\"{theme}\"')")
+        await self.pg.reload()
+
+    async def open(self, path, wait='.status', timeout=30000):
+        welcome, toolbar = OPEN_LABEL[self.lang]
+        async with self.pg.expect_file_chooser() as fc:
+            btn = self.pg.locator(f'text={welcome}')
+            if await btn.count(): await btn.click()
+            else: await self.pg.click(f'.tbtn:has-text("{toolbar}")')
+        await (await fc.value).set_files(str(path))
+        await self.pg.wait_for_selector(wait, timeout=timeout)
+        await self.pg.wait_for_timeout(300)
+
+    async def expand(self, label):
+        await self.pg.click(f'.trow:has-text("{label}") .caret'); await self.pg.wait_for_timeout(150)
+
+    async def save_download(self, dest):
+        async with self.pg.expect_download() as dl: await self.pg.keyboard.press('Control+s')
+        await (await dl.value).save_as(str(dest))
+        return Path(dest).read_bytes()
+
+    async def shot(self, name): await self.pg.screenshot(path=str(SHOTS / f'{name}.png'))
+
+# ---------------- scenarios ----------------
+
+async def edit_and_save(app: App):
+    """Tree, table edit, search, embedded JSON, rename, delete, save keeps everything else."""
+    await app.start('dark')
+    await app.open(FIX / 'save.json', wait='.trow')
+    await app.expand('player')
+    await app.pg.click('.trow:has-text("inventory") .badge.tbl'); await app.pg.wait_for_timeout(400)
+    check(await app.pg.locator('.tableview .tr').count() == 4, 'inventory opens as a 4-row table')
+    await app.pg.click('.th:has-text("qty")'); await app.pg.wait_for_timeout(300)
+    await app.shot('table_sorted')
+    cell = app.pg.locator('.tr:has-text("sword_iron") .td.t4').first
+    await cell.dblclick(); await app.pg.keyboard.press('Control+a'); await app.pg.keyboard.type('great_sword'); await app.pg.keyboard.press('Enter')
+    await app.pg.wait_for_timeout(300)
+    await app.pg.click('.tab:has-text("Árbol")'); await app.pg.wait_for_timeout(200)
+    await app.pg.fill('.search input', 'potion'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(400)
+    check('1/' in (await app.pg.locator('.search .count').inner_text()), 'search finds potion')
+    await app.pg.keyboard.press('Escape')
+    await app.pg.click('.trow:has-text("settingsJson")'); await app.pg.wait_for_timeout(200)
+    await app.pg.click('text=Ver JSON embebido'); await app.pg.wait_for_timeout(300)
+    ta = app.pg.locator('.code-edit'); await ta.fill((await ta.input_value()).replace('0.8', '0.5'))
+    await app.pg.wait_for_timeout(300); await app.pg.click('.modal .btn.primary'); await app.pg.wait_for_timeout(300)
+    await app.pg.click('.trow:has-text("playTimeSeconds")'); await app.pg.keyboard.press('F2')
+    # F2 focuses the key field once the node's detail has loaded (never the previous node's)
+    await app.pg.wait_for_function("document.activeElement?.closest('.detail') && document.activeElement.value === 'playTimeSeconds'", timeout=3000)
+    await app.pg.keyboard.press('Control+a'); await app.pg.keyboard.type('playTime'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(300)
+    await app.pg.click('.trow:has-text("achievements")', button='right'); await app.pg.wait_for_timeout(200)
+    check(await app.pg.locator('.ctxmenu .mitem').count() >= 5, 'context menu opens with the path entries')
+    await app.shot('context_menu'); await app.pg.keyboard.press('Escape')
+    await app.pg.click('.trow:has-text("companion")'); await app.pg.keyboard.press('Delete'); await app.pg.wait_for_timeout(300)
+    out = (await app.save_download('/tmp/jv-out-save.json')).decode()
+    src = (FIX / 'save.json').read_text()
+    check('"great_sword"' in out and 'sword_iron' not in out, 'table edit saved')
+    check('\\"volume\\":0.5' in out, 'embedded JSON edit saved, still minified')
+    check('"playTime":' in out and 'playTimeSeconds' not in out, 'rename saved')
+    check('"companion"' not in out, 'delete saved')
+    check('"speed": NaN' in out and src.count('\n') - out.count('\n') <= 1, 'untouched parts keep their format')
+
+async def layers_and_binary(app: App):
+    """Base64+gzip save round trip in English, binary file falls back to hex."""
+    await app.start()
+    await app.open(FIX / 'save_b64gz.sav', wait='.trow')
+    check(await app.pg.locator('.pipeline .layer:has-text("Base64")').count() == 1, 'pipeline shows Base64')
+    await app.pg.click('.trow:has-text("version")'); await app.pg.wait_for_timeout(200)
+    await app.pg.fill('.detail input.inp >> nth=1', '13'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(300)
+    raw = await app.save_download('/tmp/jv-out.sav')
+    inner = gzip.decompress(base64.b64decode(raw)).decode()
+    check('"version": 13' in inner, 'Base64+gzip saved in the same format with the edit')
+    await app.open(FIX / 'binary.sav', wait='.hexview')
+    check(await app.pg.locator('.tab.on:has-text("Hex")').count() == 1, 'binary opens in hex view')
+    await app.shot('binary_hex')
+
+async def broken_file(app: App):
+    """A broken file opens in text view with the error line."""
+    await app.start()
+    await app.open(FIX / 'broken.json')
+    chip = await app.pg.locator('.issuechip').inner_text()
+    check(await app.pg.locator('.issuechip.bad').count() == 1 and '2' in chip, f'error chip points at line 2 ({chip.strip()})')
+    await app.shot('broken')
+
+async def big_file(app: App):
+    """114 MB: open, expand, scaled scrolling, search."""
+    big = Path('/tmp/jv-big-400000.json')
+    if not big.exists(): subprocess.run(['node', str(ROOT / 'tests/gen.cjs'), '400000', str(big)], check=True)
+    await app.start()
+    t = time.time(); await app.open(big, timeout=120000); print(f'     open {time.time() - t:.1f} s')
+    await app.expand('players')
+    await app.pg.evaluate("document.querySelector('.tree').scrollTop = document.querySelector('.tree').scrollHeight / 2")
+    await app.pg.wait_for_timeout(500); await app.shot('big_middle')
+    t = time.time(); await app.pg.fill('.search input', 'Player_399999'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(1500)
+    check('1/1' in await app.pg.locator('.search .count').inner_text(), f'big search finds the last player ({time.time() - t:.1f} s)')
+
+SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file)]
+
+# ---------------- runner ----------------
+
+def server_up():
+    with socket.socket() as s: return s.connect_ex(('localhost', 1420)) == 0
+
+async def main():
+    args = sys.argv[1:]
+    todo = SCENARIOS + ([('big_file', 'es', big_file)] if '--big' in args else [])
+    if '--only' in args: todo = [s for s in todo if s[0] == args[args.index('--only') + 1]]
+    dev = None
+    if not server_up():
+        dev = subprocess.Popen(['npm', 'run', 'dev'], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(60):
+            if server_up(): break
+            time.sleep(0.5)
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+            for name, lang, fn in todo:
+                print(f'\n=== {name}')
+                ctx = await b.new_context(viewport={'width': 1400, 'height': 860}, accept_downloads=True)
+                app = App(await ctx.new_page(), lang)
+                try: await fn(app)
+                except Exception as e: check(False, f'{name} crashed: {e}')
+                check(not app.errors, f'{name}: no page errors {app.errors[:3] if app.errors else ""}')
+                await ctx.close()
+            await b.close()
+    finally:
+        if dev: dev.terminate()
+    print(f'\n{len(failures)} FAILED' if failures else '\nALL OK', f'(screenshots in {SHOTS})')
+    sys.exit(1 if failures else 0)
+
+asyncio.run(main())

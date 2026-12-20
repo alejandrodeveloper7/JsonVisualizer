@@ -1,0 +1,31 @@
+JSON VISUALIZER {{VERSION}} - portable
+======================================
+
+Cómo usarlo
+- Abre "Json Visualizer.exe". No hace falta instalar nada.
+- No necesita ningún otro archivo: el .exe va solo.
+- Para abrir un archivo: arrástralo a la ventana, usa el botón Abrir (Ctrl+O), o en el Explorador haz clic derecho > Abrir con > Json Visualizer.
+
+Qué hace
+- Árbol plegable con colores por tipo. Los arrays de objetos se pueden ver como tabla (icono de tabla o botón "Ver como tabla"): se ordenan por columna y se editan con doble clic.
+- Búsqueda en claves y valores (Ctrl+F, Intro / F3 para ir al siguiente resultado).
+- Ruta de cada nodo en tres formatos: JSONPath, estilo C# y SelectToken. Están en el panel derecho y en el menú del clic derecho.
+- Validación: los errores se muestran con la línea exacta; los JSON no estándar (comentarios, NaN, comas sobrantes) se abren igualmente con un aviso.
+- Newtonsoft: $type se muestra como etiqueta con el nombre de la clase, y $ref lleva al objeto con ese $id.
+- Los textos que contienen JSON (habitual en PlayerPrefs) se pueden abrir y editar con "Ver JSON embebido".
+- Edición de valores, claves, tipos y elementos, y edición como texto JSON. Deshacer y rehacer con Ctrl+Z / Ctrl+Y.
+- Al guardar solo cambia lo que has editado: se mantienen el formato, el orden y los comentarios.
+- La primera vez que guardas un archivo en cada sesión se crea una copia del original: nombre.json.bak.
+- Detecta saves en Base64, gzip o zlib y los guarda en ese mismo formato.
+- Los saves binarios (BinaryFormatter, cifrados, etc.) se detectan y se ven en hexadecimal. Abrirlos como árbol está previsto para las fases 2 y 3.
+- Modo claro u oscuro y español o inglés: botones arriba a la derecha.
+
+Atajos
+Ctrl+O abrir · Ctrl+S guardar · Ctrl+Shift+S guardar como · Ctrl+F buscar · F3 siguiente
+Flechas para moverse por el árbol · flecha derecha/izquierda para desplegar/plegar · Intro editar
+F2 renombrar · Supr eliminar · Ctrl+C copiar valor · Ctrl+Shift+C copiar ruta
+
+Novedades: ver las notas de la versión en GitHub (Releases).
+
+Requisitos: Windows 10 u 11 con Microsoft Edge WebView2, que ya viene instalado.
+Si al abrir sale un aviso de SmartScreen ("Windows protegió su PC"), es porque el .exe no está firmado: pulsa "Más información" > "Ejecutar de todas formas".
