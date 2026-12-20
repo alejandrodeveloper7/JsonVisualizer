@@ -4,7 +4,7 @@ _Última actualización: 2026-12-20_
 
 ## Estado
 
-**Fase 1 (visor y editor de JSON): v0.1.0 terminada y probada en Windows por el usuario.** Deuda técnica cerrada el 2026-12-20 (v0.1.1: misma funcionalidad, código reorganizado). El `.exe` de v0.1.1 está compilado pero aún no se ha arrancado en Windows.
+**Fase 2 (saves cifrados): v0.2.0 hecha.** Con la clave del juego abre saves en AES-CBC, ECB, GCM o XOR, y busca solo el esquema. Al guardar vuelve a cifrar igual. Fase 1 (visor y editor) terminada en v0.1.x y probada en Windows por el usuario.
 
 Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en `main` publica su zip portable en Releases (ADR-016). Copia local del usuario en `Json Visualizer\App` y 15 archivos de prueba en `Json Visualizer\Pruebas` (con `LEEME_PRUEBAS.txt`).
 
@@ -23,8 +23,16 @@ Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en 
 ## Siguientes pasos
 
 1. ~~Confirmar que el `.exe` arranca en Windows~~ (hecho, 2026-12-20; el usuario pasó los archivos de `Pruebas` sin problemas). La idea #24 está "En desarrollo" en la hoja de ideas.
-2. Fase 2: saves cifrados (AES con clave introducida por el usuario) sobre el sistema de capas de `detect.ts`.
+2. ~~Fase 2: saves cifrados~~ (hecho en v0.2.0, 2026-12-20). Pendiente de que el usuario la pruebe con un save real de sus juegos.
 3. Fase 3: binario con esquema (BinaryWriter) y lectura segura de BinaryFormatter, MessagePack y plist como árbol.
+
+## Fase 2: lo que hay
+
+- `core/aes.ts` (AES puro, ECB/CBC, PKCS#7), `core/cipher.ts` (aplica un esquema concreto), `core/unlock.ts` (busca el esquema con la clave), capa `aes-*`/`xor` en `detect.ts` → `reapply()`.
+- Formas de clave: texto, hex, Base64, SHA-256 del texto, PBKDF2 (Rfc2898DeriveBytes: SHA-1/SHA-256, 1000/10000 iteraciones o las indicadas, Key + IV derivados).
+- IV: delante del archivo, fijo (indicado), a ceros, derivado, igual a la clave. Relleno PKCS#7 o ceros.
+- Interfaz: `UnlockPanel` en la vista Hex para archivos cifrados, binarios o de texto; la capa sale con candado en la barra de formato.
+- No soportado todavía: TripleDES/DES, Rijndael con bloque de 256 bits, claves MD5, HMAC añadido al final, Easy Save 3 cifrado. Añadirlos = un candidato más en `unlock.ts` y su modo en `cipher.ts`.
 
 ## Deuda técnica
 

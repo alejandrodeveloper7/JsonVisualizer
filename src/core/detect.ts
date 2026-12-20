@@ -1,8 +1,11 @@
 // Layered format detection: peels wrappers (encoding, compression, Base64) until
 // it reaches something it recognises. Layers are re-applied in reverse on save.
 
-export type LayerType = 'bom' | 'utf16le' | 'utf16be' | 'gzip' | 'zlib' | 'base64';
-export interface Layer { type: LayerType; }
+import { CipherMode, CipherParams, encryptWith } from './cipher';
+
+export type LayerType = 'bom' | 'utf16le' | 'utf16be' | 'gzip' | 'zlib' | 'base64' | CipherMode;
+/** `cipher` is set on encryption layers (added by unlock.ts) and never leaves the worker. */
+export interface Layer { type: LayerType; cipher?: CipherParams; }
 
 export type PayloadKind =
   | 'json'
@@ -61,7 +64,7 @@ function looksLikeJsonStart(b: Uint8Array): boolean {
 const B64 = new Uint8Array(256);
 for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=-_') B64[ch.charCodeAt(0)] = 1;
 
-function looksLikeBase64(b: Uint8Array): boolean {
+export function looksLikeBase64(b: Uint8Array): boolean {
   if (b.length < 8) return false;
   let n = 0;
   const lim = Math.min(b.length, 1 << 16);
@@ -74,7 +77,7 @@ function looksLikeBase64(b: Uint8Array): boolean {
   return n >= 8;
 }
 
-function decodeBase64(b: Uint8Array): Uint8Array | null {
+export function decodeBase64(b: Uint8Array): Uint8Array | null {
   try {
     let s = new TextDecoder().decode(b).replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
     while (s.length % 4) s += '=';
@@ -179,6 +182,8 @@ export async function reapply(layers: Layer[], payload: Uint8Array): Promise<Uin
   let b = payload;
   for (let k = layers.length - 1; k >= 0; k--) {
     const t = layers[k].type;
+    const c = layers[k].cipher;
+    if (c) { b = await encryptWith(c, b); continue; }
     if (t === 'bom') { const o = new Uint8Array(b.length + 3); o.set([0xef, 0xbb, 0xbf]); o.set(b, 3); b = o; }
     else if (t === 'utf16le') b = encodeUtf16(b, true);
     else if (t === 'utf16be') b = encodeUtf16(b, false);

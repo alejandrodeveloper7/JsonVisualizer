@@ -51,3 +51,9 @@ Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes 
 - **Causa:** el panel de detalles pide el nodo nuevo al worker de forma asíncrona; mientras llega sigue mostrando el anterior, y F2, el foco y "Aplicar" actuaban sobre ese.
 - **Arreglo:** `DetailPanel` solo es editable cuando el detalle cargado es el del nodo seleccionado (`fresh`). Un F2 o Intro pedido antes espera a que llegue. Las teclas pulsadas en ese intervalo se pierden, pero nunca cambian otro nodo.
 - **Regla:** todo lo que se edita a partir de una respuesta del worker comprueba que la respuesta corresponde a lo que el usuario tiene seleccionado ahora. En las pruebas de interfaz, espera a que el campo tenga el foco y el valor esperado antes de escribir.
+
+## E-011 · Los saves cifrados pequeños en Base64 no se reconocían — 2026-12-20
+- **Qué pasó:** `Convert.ToBase64String(IV + AES(json))` de ~100 bytes se detectaba como "texto", no como cifrado, y la clave no encontraba nada.
+- **Causa:** `detect()` solo quita el Base64 si lo de dentro es reconocible, y la entropía de menos de 64 bytes no llega al umbral de "cifrado".
+- **Arreglo:** `unlockDetection()` prueba también los bytes del Base64 decodificado. La vista Hex ofrece la clave en archivos `encrypted`, `binary` y `text`.
+- **Regla:** las heurísticas de tamaño (entropía, proporciones) fallan en archivos pequeños: prueba siempre un caso de pocos bytes.

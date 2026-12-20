@@ -25,7 +25,7 @@ Fuera de `package.json`: Python 3 + `playwright` (pip) y Chrome para `tests/ui/r
 | `tauri-plugin-dialog` 2 | Diálogos nativos |
 | `tauri-build` 2 | Build script |
 
-APIs del navegador en las que se apoya el núcleo: `CompressionStream`/`DecompressionStream` (gzip, deflate), `TextEncoder`/`TextDecoder`, Web Workers con buffers transferibles.
+APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBKDF2, SHA-256), `CompressionStream`/`DecompressionStream` (gzip, deflate), `TextEncoder`/`TextDecoder`, Web Workers con buffers transferibles.
 
 ## Sistemas
 
@@ -33,6 +33,7 @@ APIs del navegador en las que se apoya el núcleo: `CompressionStream`/`Decompre
 |---|---|---|---|
 | Parser tolerante | `core/parser.ts` → `parse(bytes)` | Índice `Parsed` en arrays tipados, `Issue[]` con línea/columna | Cualquier validación de texto JSON (también valores sueltos: `Doc.validateValue`) |
 | Detección por capas | `core/detect.ts` → `detect()`, `reapply()` | Quita y repone BOM, UTF-16, gzip, zlib, Base64; clasifica el payload (`looksBinary` evita tomar datos cifrados por texto) | Añadir capas nuevas (AES en fase 2) |
+| Cifrado | `core/aes.ts`, `core/cipher.ts`, `core/unlock.ts` | AES (ECB/CBC puro, GCM con WebCrypto), XOR, PBKDF2/SHA-256, búsqueda del esquema con la clave | Cualquier formato cifrado nuevo: un modo en `cipher.ts` y su candidato en `unlock.ts` |
 | Modelo de documento | `core/doc.ts` → `class Doc` | Filas visibles, expansión, búsqueda, tablas, rutas, Newtonsoft, edición por splice, deshacer/rehacer, serializar | Cualquier operación sobre el documento abierto |
 | RPC con el worker | `core/worker.ts` + `lib/rpc.ts` → `core.*` | Llamadas asíncronas tipadas al `Doc`, transfiere `Uint8Array` | Toda nueva operación del núcleo: añadir en `api` (worker) **y** en `core` (rpc) |
 | Host | `lib/host.ts` | Abrir, guardar, guardar como, archivo de arranque, título, arrastrar, cierre, portapapeles, `store` | Todo lo que dependa de Tauri o del navegador |
@@ -47,9 +48,12 @@ APIs del navegador en las que se apoya el núcleo: `CompressionStream`/`Decompre
 ## Módulos y API pública
 
 ### `src/core/`
-- **`types.ts`**: `PathSeg`, `Row`, `NodeDetail`, `DocInfo`, `EditOp`, `SearchOpts`, `SearchResult`, `Cell`, `TableInfo`, `TableRow`, `Issue`. Contrato entre worker y UI: todo tipo que cruce `rpc` va aquí.
+- **`types.ts`**: `CipherMode`, `CIPHER_MODES` (único valor del archivo), `CipherInfo`, `UnlockInput`, `PathSeg`, `Row`, `NodeDetail`, `DocInfo`, `EditOp`, `SearchOpts`, `SearchResult`, `Cell`, `TableInfo`, `TableRow`, `Issue`. Contrato entre worker y UI: todo tipo que cruce `rpc` va aquí.
 - **`parser.ts`**: `T_NULL…T_OBJ`, `isContainer`, `parse`, `computeLineStarts`, `lineOf`, `colOf`, `decodeRaw`, `decodeStringToken`, `quoteJson`.
-- **`detect.ts`**: `LayerType`, `PayloadKind`, `Detection`, `detect`, `reapply`, `gzip`/`gunzip`, `deflate`/`inflate`, `encodeBase64`, `encodeUtf16`.
+- **`aes.ts`**: `aesKey`, `aesEncryptBlocks`, `aesDecryptBlocks` (`iv` null = ECB), `pkcs7Pad`, `pkcs7Unpad`.
+- **`cipher.ts`**: `CipherParams`, `IvSource`, `Padding`, `decryptWith`, `encryptWith`, `splitIv`.
+- **`unlock.ts`**: `unlock(data, input)`, `unlockDetection(det, input)`, `bytesForms(s)` (texto/hex/Base64).
+- **`detect.ts`**: `LayerType` (incluye los modos de cifrado), `Layer.cipher`, `PayloadKind`, `Detection`, `detect`, `reapply`, `looksLikeBase64`, `decodeBase64`, `gzip`/`gunzip`, `deflate`/`inflate`, `encodeBase64`, `encodeUtf16`.
 - **`doc.ts`** (`Doc`): `load`, `children`, `keyOf`, `isTable`, `rows`, `row`, `indexOfId`, `toggle`, `expandAll`, `reveal`, `path`, `detail`, `rawText`, `prettyText`, `resolveRef`, `search`, `tableInfo`, `tableRows`, `lines`, `fullText`, `hexRows`, `serialize`, `validateValue`, `apply`, `doUndo`, `doRedo`, `output`, `info`. Internos útiles: `shortTypeName` (`$type` → nombre corto), `spliceBytes` (función del módulo), `skipWsComments`, `splice`/`doSplice`, `commitStructure` (tras cada reparse).
 - **`worker.ts`**: tabla `api` de métodos expuestos; `formatText` crea un `Doc` temporal para formatear texto suelto.
 
@@ -78,6 +82,7 @@ APIs del navegador en las que se apoya el núcleo: `CompressionStream`/`Decompre
 | `VirtualList` | Ver Sistemas |
 | `Highlight` | Resalta coincidencias de búsqueda en un texto |
 | `Modal`, `ConfirmModal`, `JsonEditModal` | Diálogos; `JsonEditModal` valida JSON en vivo |
+| `UnlockPanel` (+ `describeCipher`) | Formulario de clave de los archivos cifrados y texto del esquema usado |
 | `HexView`, `IssuesPanel`, `ContextMenu` (`Misc.tsx`) | Vista hex, lista de errores/avisos, menú contextual (`MenuItem`) |
 | `Icon` (`Icon.tsx`) | `Icon` + diccionario de trazos `I` |
 | `StatusBar`, `InfoBar`, `SearchBox`, `Welcome` | Barra inferior, barra de formato/errores, buscador, pantalla inicial |
@@ -107,6 +112,8 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 | Nombre corto de un `$type` | `shortTypeName` | `core/doc.ts` (privado) |
 | Sustituir un rango de bytes | `spliceBytes` | `core/doc.ts` (privado) |
 | Ruta de un nodo como texto | `formatPath(f, segs)` | `lib/paths.ts` |
+| Cifrar / descifrar con un esquema conocido | `encryptWith`, `decryptWith` | `core/cipher.ts` |
+| Interpretar lo que el usuario escribe como bytes | `bytesForms` | `core/unlock.ts` |
 | Comprimir / descomprimir | `gzip`, `gunzip`, `deflate`, `inflate` | `core/detect.ts` |
 | Base64 / UTF-16 | `encodeBase64`, `encodeUtf16` | `core/detect.ts` |
 | Copiar al portapapeles | `copyText` | `lib/host.ts` |
@@ -119,10 +126,11 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 |---|---|---|
 | `tests/harness.ts` | `eq()` y `done()` comunes a todas las pruebas | — |
 | `tests/core.test.ts` | Núcleo: parser, errores, edición, capas, deshacer/rehacer, detección | `npm test` |
+| `tests/crypto.test.ts` | Cifrado: vectores FIPS-197, y saves hechos como en C# (CBC+IV+Base64, Rfc2898, ECB+SHA-256, GCM, gzip dentro, XOR, IV fijo con relleno a ceros, clave errónea) con ida y vuelta | `npm test` |
 | `tests/lib.test.ts` | Utilidades: rutas, literales JSON, formato | `npm test` |
 | `tests/perf.ts` + `tests/gen.cjs` | Rendimiento con un archivo generado (400.000 jugadores ≈ 114 MB) | `npm run perf` |
-| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto (`--big`: 114 MB) | `npm run test:ui` |
-| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav` | — |
+| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto, save cifrado (`--big`: 114 MB) | `npm run test:ui` |
+| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (clave `MySecretKey12345`) | — |
 | `scripts/test.mjs`, `scripts/perf.mjs` | Lanzadores de las pruebas con esbuild | — |
 | `scripts/build-windows-cross.sh` | Compilación cruzada del `.exe` desde Linux (MinGW; necesita `WebView2Loader.dll` al lado) | — |
 | `.github/workflows/build-release.yml` | CI en Windows: typecheck, pruebas, build MSVC, metadatos del `.exe`, zip portable y Release | PR y push a `main` |

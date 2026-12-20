@@ -3,7 +3,7 @@ import {
   decodeStringToken, decodeRaw, lineOf, colOf, isContainer,
 } from './parser';
 import { Detection, Layer, PayloadKind, reapply } from './detect';
-import type { Row, NodeDetail, DocInfo, PathSeg, EditOp, TableInfo, TableRow, SearchOpts, SearchResult, Cell } from './types';
+import type { CipherInfo, Row, NodeDetail, DocInfo, PathSeg, EditOp, TableInfo, TableRow, SearchOpts, SearchResult, Cell } from './types';
 
 const enc = new TextEncoder();
 const MAX_PREVIEW_BYTES = 1200;
@@ -811,6 +811,12 @@ export class Doc {
       dirty: this.version !== this.savedVersion, canUndo: this.undo.length > 0, canRedo: this.redo.length > 0,
       version: this.version, eol: this.eol === '\r\n' ? 'CRLF' : 'LF', indent: this.minified ? null : this.indentUnit,
       editable: this.canEdit(), rootType: p.count ? p.type[0] : -1,
+      cipher: this.cipherInfo(),
     };
+  }
+
+  private cipherInfo(): CipherInfo | null {
+    const c = this.layers.find(l => l.cipher)?.cipher;
+    return c ? { mode: c.mode, keyForm: c.keyForm, ivSource: c.ivSource, padding: c.padding } : null;
   }
 }
