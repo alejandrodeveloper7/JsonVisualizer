@@ -1,0 +1,122 @@
+// Encrypted saves made the way Unity/C# code makes them (Node's crypto plays the C# side).
+import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import { eq, done } from './harness';
+import { aesKey, aesEncryptBlocks, aesDecryptBlocks, pkcs7Pad, pkcs7Unpad } from '../src/core/aes';
+import { detect } from '../src/core/detect';
+import { unlockDetection, bytesForms } from '../src/core/unlock';
+import { Doc } from '../src/core/doc';
+
+const enc = new TextEncoder(), dec = new TextDecoder();
+const SAVE = '{\n  "version": 3,\n  "player": { "name": "Aria", "gold": 120 }\n}\n';
+const u8 = (b: Buffer | Uint8Array) => new Uint8Array(b);
+const hex = (h: string) => u8(Buffer.from(h, 'hex'));
+
+function cbc(key: Buffer, iv: Buffer, data: Buffer, pad = true) {
+  const c = createCipheriv(`aes-${key.length * 8}-cbc`, key, iv); c.setAutoPadding(pad);
+  return Buffer.concat([c.update(data), c.final()]);
+}
+function decCbc(key: Buffer | Uint8Array, iv: Buffer | Uint8Array, data: Buffer | Uint8Array) {
+  const d = createDecipheriv(`aes-${key.length * 8}-cbc`, key, iv);
+  return Buffer.concat([d.update(data), d.final()]).toString();
+}
+
+async function open(bytes: Uint8Array, key: string, extra: object = {}) {
+  const det = await detect(bytes);
+  const u = await unlockDetection(det, { key, ...extra });
+  if (!u) return null;
+  const d = new Doc(); d.load('s', bytes.length, u.det);
+  return { d, u, det };
+}
+
+/** Changes player.gold to 999 through the normal edit path and returns the saved bytes. */
+async function editGold(d: Doc) {
+  const player = d.children(0)[1];
+  d.apply({ op: 'setValue', id: d.children(player)[1], text: '999' });
+  return d.output();
+}
+
+(async () => {
+  // AES primitives: FIPS-197 vectors and padding
+  const pt = hex('00112233445566778899aabbccddeeff');
+  eq(Buffer.from(aesEncryptBlocks(aesKey(hex('000102030405060708090a0b0c0d0e0f')), pt, null)).toString('hex'), '69c4e0d86a7b0430d8cdb78070b4c55a', 'AES-128 FIPS-197');
+  eq(Buffer.from(aesEncryptBlocks(aesKey(hex('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f')), pt, null)).toString('hex'), '8ea2b7ca516745bfeafc49904b496089', 'AES-256 FIPS-197');
+  {
+    const k = randomBytes(24), iv = randomBytes(16), d = randomBytes(1000);
+    eq(Buffer.from(aesEncryptBlocks(aesKey(u8(k)), pkcs7Pad(u8(d)), u8(iv))).equals(cbc(k, iv, d)), true, 'AES-192-CBC matches Node');
+    eq(Buffer.from(pkcs7Unpad(aesDecryptBlocks(aesKey(u8(k)), u8(cbc(k, iv, d)), u8(iv)))!).equals(d), true, 'CBC decrypt + unpad');
+  }
+  eq(bytesForms('00ff').map(f => f.form), ['text', 'hex', 'base64'], 'key "00ff" can be text, hex or Base64');
+
+  // 1. Convert.ToBase64String(IV + AES-CBC(json)), key = 16-char string
+  {
+    const key = Buffer.from('MySecretKey12345'), iv = randomBytes(16);
+    const file = enc.encode(Buffer.concat([iv, cbc(key, iv, Buffer.from(SAVE))]).toString('base64'));
+    const r = await open(file, 'MySecretKey12345');
+    eq(r && [r.u.det.layers.map(l => l.type), r.u.params.ivSource, r.u.params.keyForm], [['base64', 'aes-cbc'], 'prefix', 'text'], 'base64(IV + CBC), text key');
+    eq(r && dec.decode(await r.d.output()) === dec.decode(file), true, 'unchanged save is byte-identical');
+    const out = Buffer.from(dec.decode(await editGold(r!.d)), 'base64');
+    eq(JSON.parse(decCbc(key, out.subarray(0, 16), out.subarray(16))).player.gold, 999, 'edited save decrypts in "C#" with the edit');
+  }
+  // 2. Rfc2898DeriveBytes(password, salt, 1000) -> Key = GetBytes(32), IV = GetBytes(16)
+  {
+    const salt = Buffer.from('SaltySalt'), d = pbkdf2Sync('hunter2', salt, 1000, 48, 'sha1');
+    const file = u8(cbc(d.subarray(0, 32), d.subarray(32, 48), Buffer.from(SAVE)));
+    eq(await open(file, 'hunter2'), null, 'PBKDF2 file without salt: not found');
+    const r = await open(file, 'hunter2', { salt: 'SaltySalt' });
+    eq(r && [r.u.params.keyForm, r.u.params.ivSource], ['pbkdf2-sha-1-1000', 'kdf'], 'Rfc2898DeriveBytes key + IV');
+    const out = await editGold(r!.d);
+    eq(JSON.parse(decCbc(d.subarray(0, 32), d.subarray(32, 48), out)).player.gold, 999, 'PBKDF2 save round trip');
+  }
+  // 3. AES-ECB with Key = SHA256(password)
+  {
+    const key = createHash('sha256').update('pa55word').digest();
+    const c = createCipheriv('aes-256-ecb', key, null);
+    const file = u8(Buffer.concat([c.update(SAVE), c.final()]));
+    const r = await open(file, 'pa55word');
+    eq(r && [r.u.params.mode, r.u.params.keyForm], ['aes-ecb', 'sha256'], 'ECB with SHA-256 key');
+  }
+  // 4. AES-GCM: nonce(12) + ciphertext + tag(16)
+  {
+    const key = randomBytes(32), nonce = randomBytes(12);
+    const c = createCipheriv('aes-256-gcm', key, nonce);
+    const file = u8(Buffer.concat([nonce, c.update(SAVE), c.final(), c.getAuthTag()]));
+    const r = await open(file, key.toString('hex'));
+    eq(r && [r.u.params.mode, r.u.params.keyForm], ['aes-gcm', 'hex'], 'GCM, hex key');
+    const out = Buffer.from(await editGold(r!.d));
+    const dd = createDecipheriv('aes-256-gcm', key, out.subarray(0, 12)); dd.setAuthTag(out.subarray(out.length - 16));
+    eq(JSON.parse(Buffer.concat([dd.update(out.subarray(12, out.length - 16)), dd.final()]).toString()).player.gold, 999, 'GCM save round trip (fresh nonce)');
+    eq(out.subarray(0, 12).equals(nonce), false, 'GCM nonce is not reused');
+  }
+  // 5. JSON -> gzip -> AES-CBC with a zero IV and a Base64 key
+  {
+    const key = randomBytes(16);
+    const file = u8(cbc(key, Buffer.alloc(16), gzipSync(SAVE)));
+    const r = await open(file, key.toString('base64'));
+    eq(r && [r.u.det.layers.map(l => l.type), r.u.params.ivSource, r.u.det.kind], [['aes-cbc', 'gzip'], 'zero', 'json'], 'gzip inside AES, zero IV, Base64 key');
+  }
+  // 6. Simple XOR "encryption"
+  {
+    const key = enc.encode('k3y');
+    const file = enc.encode(SAVE).map((c, i) => c ^ key[i % key.length]);
+    const r = await open(file, 'k3y');
+    eq(r && [r.u.params.mode, r.d.p.count > 0], ['xor', true], 'XOR');
+    const out = await editGold(r!.d);
+    eq(JSON.parse(dec.decode(out.map((c, i) => c ^ key[i % key.length]))).player.gold, 999, 'XOR round trip');
+  }
+  // 7. fixed IV given by the user, zero padding
+  {
+    const key = Buffer.from('0123456789abcdef0123456789abcdef'), iv = Buffer.from('fedcba9876543210');
+    const data = Buffer.from(SAVE); const padded = Buffer.concat([data, Buffer.alloc((16 - data.length % 16) % 16)]);
+    const file = u8(cbc(key, iv, padded, false));
+    const r = await open(file, '0123456789abcdef0123456789abcdef', { iv: 'fedcba9876543210' });
+    eq(r && [r.u.params.ivSource, r.u.params.padding, r.u.params.keyForm], ['given', 'zeros', 'text'], 'given IV, zero padding, 32-char key');
+  }
+  // 8. wrong key: nothing found, nothing invented
+  {
+    const key = Buffer.from('MySecretKey12345'), iv = randomBytes(16);
+    const file = u8(Buffer.concat([iv, cbc(key, iv, Buffer.from(SAVE))]));
+    eq(await open(file, 'WrongKey12345678'), null, 'wrong key is rejected');
+  }
+  done();
+})();

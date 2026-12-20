@@ -126,7 +126,28 @@ async def big_file(app: App):
     t = time.time(); await app.pg.fill('.search input', 'Player_399999'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(1500)
     check('1/1' in await app.pg.locator('.search .count').inner_text(), f'big search finds the last player ({time.time() - t:.1f} s)')
 
-SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file)]
+async def encrypted_save(app: App):
+    """AES-CBC save (Base64 of IV + data): wrong key refused, right key opens, saving re-encrypts."""
+    await app.start()
+    await app.open(FIX / 'save_aes_cbc.sav', wait='.unlock')
+    await app.shot('encrypted_locked')
+    await app.pg.fill('.unlock input.inp', 'WrongKey12345678'); await app.pg.keyboard.press('Enter')
+    await app.pg.wait_for_selector('.unlock .err', timeout=15000)
+    check(True, 'wrong key shows an error')
+    await app.pg.fill('.unlock input.inp', 'MySecretKey12345'); await app.pg.keyboard.press('Enter')
+    await app.pg.wait_for_selector('.trow', timeout=15000); await app.pg.wait_for_timeout(300)
+    check(await app.pg.locator('.pipeline .layer.locked:has-text("AES-CBC")').count() == 1, 'pipeline shows the AES-CBC layer')
+    await app.shot('encrypted_open')
+    await app.pg.click('.trow:has-text("version")'); await app.pg.wait_for_timeout(200)
+    await app.pg.fill('.detail input.inp >> nth=1', '13'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(300)
+    raw = await app.save_download('/tmp/jv-out-aes.sav')
+    js = ("const {createDecipheriv}=require('crypto');const b=Buffer.from(require('fs').readFileSync(process.argv[1],'utf8'),'base64');"
+          "const d=createDecipheriv('aes-128-cbc',Buffer.from('MySecretKey12345'),b.subarray(0,16));"
+          "process.stdout.write(Buffer.concat([d.update(b.subarray(16)),d.final()]))")
+    plain = subprocess.run(['node', '-e', js, '/tmp/jv-out-aes.sav'], capture_output=True, text=True).stdout
+    check('"version": 13' in plain and '"version": 12' not in plain, 'saved file is Base64 + AES-CBC again, with the edit')
+
+SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save)]
 
 # ---------------- runner ----------------
 

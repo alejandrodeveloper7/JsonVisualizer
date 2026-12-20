@@ -1,8 +1,12 @@
 /// <reference lib="webworker" />
 import { Doc } from './doc';
-import { detect } from './detect';
+import { detect, Detection } from './detect';
+import { unlockDetection } from './unlock';
+import type { UnlockInput } from './types';
 
 let doc: Doc | null = null;
+/** What open() detected, kept so that unlock() can retry the same bytes with a key. */
+let opened: { name: string; size: number; det: Detection } | null = null;
 
 type Msg = { id: number; m: string; a: any[] };
 
@@ -11,6 +15,17 @@ const api: Record<string, (...a: any[]) => any> = {
     const det = await detect(bytes);
     const d = new Doc();
     d.load(name, bytes.length, det);
+    doc = d;
+    opened = { name, size: bytes.length, det };
+    return d.info();
+  },
+  /** Decrypts the opened file with the user's key; null when no scheme fits. */
+  async unlock(inp: UnlockInput) {
+    if (!opened) return null;
+    const u = await unlockDetection(opened.det, inp);
+    if (!u) return null;
+    const d = new Doc();
+    d.load(opened.name, opened.size, u.det);
     doc = d;
     return d.info();
   },

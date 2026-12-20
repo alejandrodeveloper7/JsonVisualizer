@@ -22,7 +22,8 @@ Este archivo es la puerta de entrada al harness de documentación. Léelo entero
 4. **Editar = splice de bytes.** Toda modificación del documento pasa por `Doc.apply()` → `splice()`. Nunca se re-serializa el documento entero salvo en `format`/`minify`, para conservar el formato original.
 5. **Textos de la interfaz** siempre en `src/lib/i18n.ts`, en español e inglés a la vez.
 6. **Una decisión = una entrada** en `docs/decisions.md`. Un bug arreglado con una lección = una entrada en `docs/mistakes.md`.
-7. **Pruebas:** todo cambio en `src/core/` o `src/lib/` añade o ajusta un caso en `tests/*.test.ts`; un flujo nuevo de interfaz, un escenario en `tests/ui/run.py`.
+7. **Claves y secretos:** la clave de un save cifrado no sale del worker ni se persiste (ADR-020). Nada de claves en `store`, logs, `DocInfo` ni mensajes de error.
+8. **Pruebas:** todo cambio en `src/core/` o `src/lib/` añade o ajusta un caso en `tests/*.test.ts`; un flujo nuevo de interfaz, un escenario en `tests/ui/run.py`.
 
 ## Flujo de una tarea
 

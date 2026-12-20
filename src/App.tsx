@@ -16,6 +16,7 @@ import { StatusBar } from './components/StatusBar';
 import { InfoBar } from './components/InfoBar';
 import { Welcome } from './components/Welcome';
 import { SearchBox } from './components/SearchBox';
+import { describeCipher } from './components/UnlockPanel';
 import { TreeView, TreeHandle } from './components/TreeView';
 import { DetailPanel, DetailHandle } from './components/DetailPanel';
 import { TableView } from './components/TableView';
@@ -101,23 +102,33 @@ export default function App() {
     askUnsaved(() => { setConfirm(null); then(); });
   }, [askUnsaved]);
 
+  /** A newly opened (or just decrypted) document: reset selection, search and view. */
+  const showDoc = useCallback((ni: DocInfo) => {
+    setResults(null); setQ('');
+    setSel({ id: 0, idx: 0 });
+    setTableId(-1);
+    applyInfo(ni);
+    setView(ni.kind !== 'json' ? 'hex' : ni.error ? 'text' : 'tree');
+    setShowIssues(!!ni.error);
+    setTimeout(() => tree.current?.focus(), 50);
+  }, [applyInfo]);
+
   const loadFile = useCallback(async (f: host.OpenedFile) => {
     setLoading(true);
     try {
       const ni = await core.open(f.name, f.bytes);
       setPath(f.path);
-      setResults(null); setQ('');
-      setSel({ id: 0, idx: 0 });
-      setTableId(-1);
-      applyInfo(ni);
-      setView(ni.kind !== 'json' ? 'hex' : ni.error ? 'text' : 'tree');
-      setShowIssues(!!ni.error);
+      showDoc(ni);
       if (f.path) addRecent(f.path);
-      setTimeout(() => tree.current?.focus(), 50);
     } catch (e) {
       showToast(t('open_failed', { e: String((e as Error).message || e) }));
     } finally { setLoading(false); }
-  }, [applyInfo, showToast, t, addRecent]);
+  }, [showDoc, showToast, t, addRecent]);
+
+  const onUnlocked = useCallback((ni: DocInfo) => {
+    showDoc(ni);
+    if (ni.cipher) showToast(t('unlock_ok', { m: describeCipher(ni.cipher, t) }));
+  }, [showDoc, showToast, t]);
 
   const openPath = useCallback((p: string) => guardDirty(async () => {
     try { await loadFile(await host.readPath(p)); }
@@ -420,7 +431,7 @@ export default function App() {
                     onSelect={(id) => setSel(s => ({ id, idx: s.idx }))} onOpenInTree={goTo} onEdit={edit} />
                 )}
                 {view === 'text' && isJson && <TextView ref={textv} info={info} onApplyText={applyText} onDirty={setTextDirty} />}
-                {view === 'hex' && <HexView info={info} />}
+                {view === 'hex' && <HexView info={info} onUnlocked={onUnlocked} />}
                 {loading && <div className="loading-overlay">{t('loading')}</div>}
               </div>
               {isJson && view !== 'text' && (

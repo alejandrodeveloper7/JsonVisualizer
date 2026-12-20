@@ -1,4 +1,4 @@
-import type { Row, NodeDetail, DocInfo, EditOp, TableInfo, TableRow, SearchOpts, SearchResult } from '../core/types';
+import type { UnlockInput, Row, NodeDetail, DocInfo, EditOp, TableInfo, TableRow, SearchOpts, SearchResult } from '../core/types';
 
 const worker = new Worker(new URL('../core/worker.ts', import.meta.url), { type: 'module' });
 let seq = 0;
@@ -22,6 +22,7 @@ function call<T>(m: string, ...a: any[]): Promise<T> {
 
 export const core = {
   open: (name: string, bytes: Uint8Array) => call<DocInfo>('open', name, bytes),
+  unlock: (inp: UnlockInput) => call<DocInfo | null>('unlock', inp),
   info: () => call<DocInfo>('info'),
   rows: (s: number, c: number) => call<Row[]>('rows', s, c),
   toggle: (id: number, open?: boolean) => call<number>('toggle', id, open),
