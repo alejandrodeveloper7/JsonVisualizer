@@ -83,7 +83,7 @@ async function editGold(d: Doc) {
     const file = u8(cbc(d.subarray(0, 32), d.subarray(32, 48), Buffer.from(SAVE)));
     eq(await open(file, 'hunter2'), null, 'PBKDF2 file without salt: not found');
     const r = await open(file, 'hunter2', { salt: 'SaltySalt' });
-    eq(r && [r.u.params.keyForm, r.u.params.ivSource], ['pbkdf2-sha-1-1000', 'kdf'], 'Rfc2898DeriveBytes key + IV');
+    eq(r && [r.u.params.keyForm, r.u.params.ivSource], ['pbkdf2-sha1-1000', 'kdf'], 'Rfc2898DeriveBytes key + IV');
     const out = await editGold(r!.d);
     eq(JSON.parse(decCbc(d.subarray(0, 32), d.subarray(32, 48), out)).player.gold, 999, 'PBKDF2 save round trip');
   }

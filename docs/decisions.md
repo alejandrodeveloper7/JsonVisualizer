@@ -150,3 +150,25 @@ Formato: contexto → decisión → motivo → consecuencias. Las decisiones no 
 - **Decisión:** antes de descifrar todo, `tryOne()` exige (1) que los 32 primeros bytes descifrados parezcan un formato conocido, con UTF-8 válido si es texto; (2) que los primeros 2 KB pasen `plausiblePrefix` (UTF-8 estricto en streaming, o la estructura de MessagePack con `msgpackPrefixOk`); y (3) con PKCS#7, que el último bloque tenga relleno válido. La descifra de AES usa tablas para `InvMixColumns`.
 - **Motivo:** con más modos y formas de clave los candidatos se multiplicaron (×3 cifrados, + MD5) y una clave errónea en 1 MB pasaba de 0,8 s a 25 s. Ahora 1 MB con clave errónea tarda ~0,5 s sin sal y ~1,2 s con sal.
 - **Consecuencias:** un archivo corto entra entero en el prefijo: hay que quitarle el relleno antes de mirarlo (E-015).
+
+## ADR-031 · Todos los cifrados simétricos habituales en Unity, sin dependencias (2026-12-21)
+- **Decisión:** se añaden Rijndael-192, RC2 y Blowfish como `BlockCipher`, los modos CFB-8, CFB, OFB y CTR para cualquier cifrado de bloque (`block.ts`), los rellenos ANSI X.923 e ISO 10126, y RC4 y XXTEA (formato xxtea-dotnet) en `stream.ts`. Las tablas de Blowfish se calculan con BigInt (dígitos de pi) en vez de copiar 4 KB de constantes. El tipo `CipherMode` pasa a ser `algoritmo-modo` (`'bf-cfb8'`), y la interfaz elige algoritmo y modo por separado.
+- **Motivo:** cubrir todo lo que ofrece `System.Security.Cryptography` (Aes, Rijndael con bloque de 128/192/256, DES, TripleDES, RC2; CBC, ECB, CFB; PKCS7, Zeros, ANSIX923, ISO10126) más lo que se usa con BouncyCastle o ports de C# en Unity (CTR, OFB, Blowfish, RC4, XXTEA).
+- **Alternativas:** `crypto-js` o paquetes sueltos por cifrado (dependencias y sin Rijndael-192/256 ni RC2); una lista plana de modos en la interfaz (40 opciones).
+- **Consecuencias:** verificado contra .NET 8, BouncyCastle 2.4 (programa en `tests/fixtures/cipher-vectors.cs.txt`) y la referencia en C de XXTEA. Fuera quedan ChaCha20/Salsa20 y Twofish: no se han visto en saves de Unity.
+
+## ADR-032 · Rellenos leídos de los datos y IV nuevo en los modos de flujo (2026-12-21)
+- **Decisión:** la búsqueda ya no prueba cada relleno por separado: descifra una vez y `paddingsFor()` dice cuáles encajan (PKCS#7, ANSI X.923, ISO 10126, ceros), y se queda con el primero tras el que el documento termina limpio (`}`, `]`, `>`). Al guardar en CFB/OFB/CTR con el IV delante se genera un IV nuevo, como en GCM; en CBC se sigue reutilizando (ADR-019).
+- **Motivo:** probar 5 rellenos multiplicaba los candidatos; ISO 10126 encaja con cualquier último byte pequeño, así que sin la comprobación del final recortaría JSON con relleno a ceros. En modos de flujo reutilizar el IV con otro contenido revela el XOR de los dos textos.
+- **Consecuencias:** un save en modo de flujo no queda idéntico byte a byte al guardarlo sin cambios; el juego lo lee igual porque toma el IV del archivo.
+
+## ADR-033 · PasswordDeriveBytes en sus dos versiones, .NET y Mono (2026-12-21)
+- **Decisión:** `kdf.ts` implementa PasswordDeriveBytes (PBKDF1 con la extensión de Microsoft) y ofrece dos candidatos: el de .NET (Framework y Core), que tiene un fallo conocido en la segunda llamada a `GetBytes` (el IV copia bytes de una posición equivocada), y el de Mono, que entrega el flujo seguido. Se prueba con la sal escrita o sin sal, SHA-1 y MD5, 100 o 2 iteraciones (o las indicadas).
+- **Motivo:** es el "Rijndael + PasswordDeriveBytes" de muchos tutoriales antiguos de C# copiados en Unity; los juegos con Mono y con IL2CPP o .NET dan IVs distintos con el mismo código.
+- **Consecuencias:** la clave es la misma en ambos; ECB se prueba una sola vez. Verificado contra .NET 8; la versión Mono sigue el código fuente de Mono.
+
+## ADR-034 · La búsqueda solo cree resultados convincentes (2026-12-21)
+- **Decisión:** `convincing()` exige al resultado de una clave: al menos 16 bytes; texto en UTF-8 válido y de 24 bytes o más; JSON que empiece por `{` o `[` y termine limpio; MessagePack (sin LZ4, menos de 64 KB) con menos de la mitad de bytes en bin/ext y, si es corto, alguna clave de texto. El filtro de MessagePack sigue más allá de un bin largo descifrando solo lo que viene después (`modeDecryptAt`), y zlib solo se acepta con la cabecera `0x78`. El IV "al principio del archivo" se prueba el último.
+- **Motivo:** con ~40 formas de clave × 6 cifrados × 6 modos × 5 IVs, cada archivo prueba miles de esquemas, y 12 de 300 archivos aleatorios pequeños se "abrían" con una clave errónea (E-016). Probar el IV delante primero hacía que un archivo con IV derivado se abriera perdiendo su primer bloque.
+- **Alternativas:** limitar los esquemas por defecto (el usuario tendría que saber cuál usa el juego); pedir confirmación al usuario (no sabe juzgar bytes).
+- **Consecuencias:** 0 falsos positivos en 400 archivos aleatorios; 640 KB con clave errónea en ~0,5 s. Un MessagePack de menos de 64 bytes con claves enteras, o que sea casi todo un bin (una miniatura grande en un save de menos de 64 KB), ya no se reconoce cifrado.

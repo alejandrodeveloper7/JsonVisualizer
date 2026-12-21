@@ -1,23 +1,13 @@
 import { useState } from 'react';
 import { core } from '../lib/rpc';
-import { CIPHER_MODES, CipherInfo, DocInfo, UnlockInput } from '../core/types';
+import { BLOCK_MODES, CIPHER_ALGOS, DocInfo, UnlockInput } from '../core/types';
+import { cipherLabel } from '../lib/cipherText';
 import { useT } from '../lib/i18n';
-
-/** "AES-CBC · clave como texto · IV al inicio del archivo" */
-export function describeCipher(c: CipherInfo, t: (k: string) => string): string {
-  const kf = c.keyForm.startsWith('pbkdf2') ? `${t('kf_pbkdf2')} (${c.keyForm.split('-').slice(1, 3).join('-').toUpperCase()}, ${c.keyForm.split('-')[3]})` : t('kf_' + c.keyForm);
-  const parts = [t('l_' + c.mode.replace('-', '_')), kf, t('iv_' + c.ivSource)];
-  if (c.mac) {
-    const unknown = c.mac.startsWith('unknown-');
-    parts.push(`HMAC-${c.mac.replace('unknown-', '').toUpperCase().replace('SHA', 'SHA-')}` + (unknown ? ' ' + t('mac_unknown') : ''));
-  }
-  return parts.join(' · ');
-}
 
 /** Key form for encrypted (or unknown binary) files. The key stays in this component and the worker. */
 export function UnlockPanel({ onUnlocked }: { onUnlocked: (info: DocInfo) => void }) {
   const t = useT();
-  const [inp, setInp] = useState<UnlockInput>({ key: '', mode: 'auto' });
+  const [inp, setInp] = useState<UnlockInput>({ key: '', algo: 'auto', mode: 'auto' });
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -49,10 +39,16 @@ export function UnlockPanel({ onUnlocked }: { onUnlocked: (info: DocInfo) => voi
           <label>{t('unlock_salt')}<input className="inp" spellCheck={false} value={inp.salt ?? ''} onChange={set('salt')} /></label>
           <label>{t('unlock_iv')}<input className="inp" spellCheck={false} value={inp.iv ?? ''} onChange={set('iv')} /></label>
           <label>{t('unlock_iterations')}<input className="inp" inputMode="numeric" placeholder="1000 / 10000" value={inp.iterations ?? ''} onChange={set('iterations')} /></label>
+          <label>{t('unlock_algo')}
+            <select className="inp sel" value={inp.algo} onChange={set('algo')}>
+              <option value="auto">{t('unlock_auto')}</option>
+              {CIPHER_ALGOS.map(a => <option key={a} value={a}>{cipherLabel(a, t)}</option>)}
+            </select>
+          </label>
           <label>{t('unlock_mode')}
             <select className="inp sel" value={inp.mode} onChange={set('mode')}>
               <option value="auto">{t('unlock_auto')}</option>
-              {CIPHER_MODES.map(m => <option key={m} value={m}>{t('l_' + m.replace('-', '_'))}</option>)}
+              {BLOCK_MODES.map(m => <option key={m} value={m}>{t('bm_' + m)}</option>)}
             </select>
           </label>
         </div>
