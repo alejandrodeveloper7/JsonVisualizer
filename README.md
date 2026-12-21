@@ -1,38 +1,76 @@
 # Json Visualizer
 
-Visor y editor de JSON y partidas guardadas, pensado para devs de Unity. App de escritorio portable (Tauri 2 + React + TypeScript).
+A portable Windows viewer and editor for JSON and save files, built for Unity developers. It opens huge files, and it opens compressed, encrypted and binary saves. It is a desktop app built with Tauri 2, React and TypeScript.
 
-Antes de tocar el código, lee [`CLAUDE.md`](CLAUDE.md): la documentación del proyecto está en [`docs/`](docs/) (progreso, arquitectura, catálogo, decisiones y errores).
+**Download:** get the latest `JsonVisualizer-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `Json Visualizer.exe`. There is nothing to install.
 
-## Estructura
+## Features
 
-- `src/core/` — núcleo, sin dependencias de interfaz (se ejecuta en un Web Worker):
-  - `parser.ts` — parser JSON tolerante que construye un índice compacto sobre los bytes (aguanta archivos de cientos de MB). Acepta comentarios, comas sobrantes, NaN/Infinity, comillas simples y claves sin comillas, avisando de cada caso con línea y columna.
-  - `detect.ts` — detección por capas (BOM, UTF-16, gzip, zlib, Base64 → JSON; reconoce BinaryFormatter, plist, MessagePack y datos cifrados). Al guardar se reaplican las capas.
-  - `doc.ts` — modelo del documento: filas visibles, búsqueda, tablas, rutas, edición que conserva el formato original (solo cambia los bytes del nodo editado) y deshacer/rehacer.
-- `src/lib/` — utilidades de interfaz sin React (rutas, formato, valores JSON, host, RPC, i18n).
-- `src/hooks/` — hooks reutilizables (preferencias, recientes, avisos, atajos).
-- `src/components/` — interfaz (árbol virtualizado, tabla, texto, hex, panel de detalles, barras).
-- `src-tauri/` — envoltorio nativo en Rust: leer y guardar archivos (copia `.bak` del original y escritura atómica), abrir archivos pasados por argumento.
-- `tests/` — pruebas del núcleo y utilidades, de rendimiento y de interfaz (`tests/ui/run.py`).
+- **Big files:** a tolerant parser builds a compact index over the bytes, so a 114 MB file with 6.8 M nodes opens in about a second.
+- **Views:** a virtualized tree, a table for arrays of objects (sort by column, edit with a double click), a text view and a hex view.
+- **Search and paths:**
+  - Search keys and values.
+  - Copy the path of any node as JSONPath, C# or `SelectToken`.
+- **Validation:**
+  - Errors show their exact line and column.
+  - Non-standard JSON still opens, with a warning. That covers comments, trailing commas, NaN/Infinity, single quotes and unquoted keys.
+- **Newtonsoft.Json:**
+  - `$type` appears as a class-name tag.
+  - `$id`/`$ref` links can be followed.
+  - JSON stored inside strings, as is common in PlayerPrefs, can be opened and edited on its own.
+- **Editing that keeps the format:** only the bytes of the edited node change. Formatting, order and comments are kept. Undo and redo go back 200 steps. Formatting and minifying are one click.
+- **Safe saving:**
+  - The first save in each session writes a `.bak` copy of the original.
+  - Writes are atomic.
+- **Layered saves:**
+  - BOM, UTF-16, gzip, zlib and Base64 are detected, and the same layers are applied again on save.
+  - MessagePack (including MessagePack-CSharp LZ4) and binary plist open as a tree and save back in their own format.
+  - .NET BinaryFormatter opens read-only, without running anything from the file, and can be exported as JSON.
+- **Encrypted saves:** type the game's key and the app finds the scheme.
+  - Ciphers: AES, Rijndael-192/256, TripleDES/DES, RC2 and Blowfish (in CBC, ECB, CFB, OFB or CTR mode), AES-GCM, RC4, XXTEA and XOR.
+  - Keys can be text (UTF-8 or UTF-16), hex, Base64, a hash (MD5, SHA-1, SHA-256 or SHA-512), a PBKDF2 or PasswordDeriveBytes password, or an Easy Save 3 password.
+  - HMAC signatures are checked and recomputed.
+  - Saving encrypts the file the same way again.
+  - The key is never stored.
+- **BinaryWriter saves:** describe the fields in a small schema (`version: int`, `items: Item[]` and so on). The app reads the file, edits it and writes it back byte for byte. When the schema does not fit, it says which field and byte failed.
+- **Interface:** English and Spanish, light and dark themes, drag and drop, and "Open with".
 
-## Versiones y descargas
+Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows already includes. The .exe is not signed, so SmartScreen may warn the first time. Choose "More info" and then "Run anyway".
 
-Cada push a `main` compila en GitHub Actions (`.github/workflows/build-release.yml`). Si la versión de `src-tauri/tauri.conf.json` aún no tiene etiqueta, se publica una Release con `JsonVisualizer-<versión>-portable-win64.zip`. Para sacar una versión: sube la versión en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` (deben coincidir) y fusiona en `main`.
+## Project layout
 
-## Compilar en Windows (recomendado si tocas el código)
+Read [`CLAUDE.md`](CLAUDE.md) before changing code. The project documentation lives in [`docs/`](docs/): progress, architecture, catalog, decisions and mistakes.
 
-1. Instala [Node.js](https://nodejs.org) 20+ y [Rust](https://rustup.rs) (con las Build Tools de Visual Studio, carga "Desarrollo para escritorio con C++").
-2. En esta carpeta: `npm install`
-3. Desarrollo con recarga en vivo: `npm run tauri dev`
-4. Ejecutable final: `npm run tauri build -- --no-bundle` → `src-tauri/target/release/Json Visualizer.exe`.
-   Compilado así (MSVC) el .exe no necesita `WebView2Loader.dll` al lado.
+- `src/core/`: the core, with no UI dependencies (it runs in a Web Worker).
+  - `parser.ts`: the tolerant JSON parser and its compact index.
+  - `detect.ts`: layer detection, and re-applying the layers on save.
+  - `doc.ts`: the document model. It covers visible rows, search, tables, paths, format-preserving edits, and undo/redo.
+  - Codecs (`msgpack.ts`, `bplist.ts`, `nrbf.ts`, `schema.ts`) and ciphers (`cipher.ts`, `unlock.ts` and the pure cipher modules).
+- `src/lib/`: UI helpers without React (paths, formatting, JSON values, host, RPC, i18n).
+- `src/hooks/`: reusable hooks (preferences, recent files, toasts, shortcuts).
+- `src/components/`: the interface (virtualized tree, table, text, hex, detail panel, bars).
+- `src-tauri/`: the native Rust wrapper. It reads and saves files (with a `.bak` copy and an atomic write) and opens files passed as arguments.
+- `tests/`: core and helper tests, performance tests and UI tests (`tests/ui/run.py`).
 
-También se puede probar la interfaz en el navegador con `npm run dev` (abrir y descargar en lugar de guardar).
+## Releases
 
-## Pruebas
+Every push to `main` is built by GitHub Actions (`.github/workflows/build-release.yml`). If the version in `src-tauri/tauri.conf.json` has no tag yet, a Release is published with `JsonVisualizer-<version>-portable-win64.zip`.
 
-- `npm test`: núcleo y utilidades (todos los `tests/*.test.ts`).
-- `npm run typecheck`: TypeScript estricto, sin código muerto.
-- `npm run test:ui`: interfaz con Playwright (`pip install playwright`); arranca Vite solo. `-- --big` añade el archivo de 114 MB.
-- `npm run perf`: rendimiento del núcleo con un archivo generado.
+To ship a version, bump it in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` (they must match), then merge into `main`.
+
+## Building on Windows
+
+1. Install [Node.js](https://nodejs.org) 20+ and [Rust](https://rustup.rs), with the Visual Studio Build Tools ("Desktop development with C++" workload).
+2. In this folder, run `npm install`.
+3. Run `npm run tauri dev` for development with live reload.
+4. Run `npm run tauri build -- --no-bundle` for the final executable. It is written to `src-tauri/target/release/Json Visualizer.exe`.
+   Built this way (MSVC), the .exe does not need `WebView2Loader.dll` next to it.
+
+You can also try the interface in a browser with `npm run dev`. In the browser, Save downloads the file instead of writing it.
+
+## Tests
+
+- `npm test`: the core and the helpers (every `tests/*.test.ts`).
+- `npm run typecheck`: strict TypeScript, with no dead code allowed.
+- `npm run test:ui`: the interface, with Playwright (`pip install playwright`). It starts Vite by itself. Add `-- --big` to include the 114 MB file.
+- `npm run perf`: core performance on a generated file.

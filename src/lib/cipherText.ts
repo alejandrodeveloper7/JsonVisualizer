@@ -1,5 +1,5 @@
 // How ciphers and layers are named in the interface. The words come from i18n.ts; this only
-// puts them together ("AES-CBC", "Rijndael-256-CFB-8", "SHA-256 de la clave (16 bytes)").
+// puts them together ("AES-CBC", "Rijndael-256-CFB-8", "SHA-256 of the key (first 16 bytes)").
 import { CipherInfo, isCipherLayer } from '../core/types';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -13,7 +13,7 @@ export function cipherLabel(mode: string, t: T): string {
 /** Name of a detected layer in the format bar. */
 export const layerLabel = (layer: string, t: T) => (isCipherLayer(layer) ? cipherLabel(layer, t) : t('l_' + layer));
 
-/** How the key was obtained: "clave como texto", "PBKDF2 (SHA1, 1000)", "SHA-256 de la clave (16 bytes)". */
+/** How the key was obtained: "key as text", "PBKDF2 (SHA1, 1000)", "SHA-256 of the key (first 16 bytes)". */
 export function keyFormLabel(form: string, t: T): string {
   const [base, cut] = form.split(':');
   const p = base.split('-');
@@ -23,7 +23,7 @@ export function keyFormLabel(form: string, t: T): string {
   return cut ? `${s} (${t('kf_cut', { n: cut })})` : s;
 }
 
-/** "AES-CBC · clave como texto · IV al inicio del archivo · HMAC-SHA-256" */
+/** "AES-CBC · key as text · IV at the start of the file · HMAC-SHA-256" */
 export function describeCipher(c: CipherInfo, t: T): string {
   const parts = [cipherLabel(c.mode, t), keyFormLabel(c.keyForm, t)];
   if (c.ivSource !== 'none') parts.push(t('iv_' + c.ivSource));
