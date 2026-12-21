@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import type { DocInfo } from '../core/types';
 import { useT } from '../lib/i18n';
 import { Icon, I } from './Icon';
-import { describeCipher } from './UnlockPanel';
+import { describeCipher, layerLabel } from '../lib/cipherText';
 
 /** Detected format pipeline (Base64 → gzip → JSON) and the errors/warnings chip. */
 export function InfoBar({ info, onToggleIssues, onChangeSchema }: { info: DocInfo; onToggleIssues: () => void; onChangeSchema: () => void }) {
   const t = useT();
-  const pipeline = useMemo(() => [...info.layers.map(l => t('l_' + l.replace('-', '_'))), t('k_' + info.kind)], [info, t]);
+  const pipeline = useMemo(() => [...info.layers.map(l => layerLabel(l, t)), t('k_' + info.kind)], [info, t]);
   const err = info.error;
   return (
     <div className="infobar">

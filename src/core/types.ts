@@ -1,10 +1,19 @@
 import type { Issue } from './parser';
 import type { LayerType, PayloadKind } from './detect';
 import type { IvSource, Padding } from './cipher';
+import type { BlockMode } from './block';
 
-export type CipherMode = 'aes-cbc' | 'aes-ecb' | 'aes-gcm' | 'tdes-cbc' | 'tdes-ecb' | 'r256-cbc' | 'r256-ecb' | 'xor';
-/** The only value in this file: the cipher list shared by the worker and the key form. */
-export const CIPHER_MODES: CipherMode[] = ['aes-cbc', 'aes-ecb', 'aes-gcm', 'tdes-cbc', 'tdes-ecb', 'r256-cbc', 'r256-ecb', 'xor'];
+/** Block ciphers: AES, Rijndael with a 192/256-bit block, (Triple)DES, RC2, Blowfish. */
+export type BlockAlgo = 'aes' | 'r192' | 'r256' | 'tdes' | 'rc2' | 'bf';
+/** A cipher layer: block cipher + mode, AES-GCM, or a cipher without modes. */
+export type CipherMode = `${BlockAlgo}-${BlockMode}` | 'aes-gcm' | 'rc4' | 'xxtea' | 'xor';
+export type CipherAlgo = BlockAlgo | 'rc4' | 'xxtea' | 'xor';
+
+// The only values in this file: the lists shared by the worker and the key form.
+export const CIPHER_ALGOS: CipherAlgo[] = ['aes', 'r256', 'r192', 'tdes', 'rc2', 'bf', 'rc4', 'xxtea', 'xor'];
+export const BLOCK_MODES: (BlockMode | 'gcm')[] = ['cbc', 'ecb', 'cfb8', 'cfb', 'ofb', 'ctr', 'gcm'];
+/** Is this layer type a cipher (it then has a lock and the cipher description)? */
+export const isCipherLayer = (t: string): t is CipherMode => /^(aes|r192|r256|tdes|rc2|bf)-|^(rc4|xxtea|xor)$/.test(t);
 
 export type PathSeg = { k: string } | { i: number };
 
@@ -85,7 +94,9 @@ export interface UnlockInput {
   salt?: string;
   iv?: string;
   iterations?: number;
-  mode?: CipherMode | 'auto';
+  /** Narrow the search: one algorithm and / or one block mode. */
+  algo?: CipherAlgo | 'auto';
+  mode?: BlockMode | 'gcm' | 'auto';
 }
 
 export type EditOp =

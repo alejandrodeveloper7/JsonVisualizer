@@ -1,0 +1,68 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using Org.BouncyCastle.Crypto;
+using Org.BouncyCastle.Crypto.Engines;
+using Org.BouncyCastle.Crypto.Modes;
+using Org.BouncyCastle.Crypto.Paddings;
+using Org.BouncyCastle.Crypto.Parameters;
+#pragma warning disable SYSLIB0021, SYSLIB0022, SYSLIB0023, SYSLIB0041
+class P {
+  static string Hex(byte[] b) => Convert.ToHexString(b).ToLower();
+  static byte[] Seq(int n, int m = 1, int a = 0) { var b = new byte[n]; for (int i = 0; i < n; i++) b[i] = (byte)(i * m + a); return b; }
+  static byte[] Bc(IBlockCipher e, byte[] key, byte[] pt) { e.Init(true, new KeyParameter(key)); var o = new byte[pt.Length]; for (int i = 0; i < pt.Length; i += e.GetBlockSize()) e.ProcessBlock(pt, i, o, i); return o; }
+  static byte[] Net(SymmetricAlgorithm a, byte[] pt) { using var e = a.CreateEncryptor(); return e.TransformFinalBlock(pt, 0, pt.Length); }
+  static byte[] BcBuf(IBufferedCipher c, ICipherParameters p, byte[] pt) { c.Init(true, p); return c.DoFinal(pt); }
+  static byte[] Cat(params byte[][] a) { var m = new MemoryStream(); foreach (var x in a) m.Write(x); return m.ToArray(); }
+  static void Main(string[] args) {
+    var json = File.ReadAllBytes(args[0]);
+    var v = new Dictionary<string, string>();
+    foreach (var kl in new[] { 16, 24, 32 }) v[$"r192_{kl}"] = Hex(Bc(new RijndaelEngine(192), Seq(kl), Seq(24, 7, 3)));
+    foreach (var kl in new[] { 5, 8, 16 }) {
+      var rc2 = RC2.Create(); rc2.KeySize = kl * 8; rc2.Key = Seq(kl, 3, 1); rc2.Mode = System.Security.Cryptography.CipherMode.ECB; rc2.Padding = PaddingMode.None;
+      v[$"rc2_{kl}"] = Hex(Net(rc2, Seq(16, 7, 3)));
+    }
+    foreach (var kl in new[] { 4, 16, 56 }) v[$"bf_{kl}"] = Hex(Bc(new BlowfishEngine(), Seq(kl, 5, 2), Seq(16, 7, 3)));
+    // .NET CFB padding behaviour
+    var a = Aes.Create(); a.Key = Encoding.UTF8.GetBytes("MySecretKey12345"); a.IV = Seq(16, 11, 5); a.Mode = System.Security.Cryptography.CipherMode.CFB; a.FeedbackSize = 8;
+    Console.Error.WriteLine("cfb8 len 5 -> " + Net(a, Seq(5)).Length);
+    v["aes_cfb8"] = Hex(Cat(a.IV, Net(a, json)));
+    a.FeedbackSize = 128; Console.Error.WriteLine("cfb128 len 5 -> " + Net(a, Seq(5)).Length);
+    v["aes_cfb128"] = Hex(Cat(a.IV, Net(a, json)));
+    var t = TripleDES.Create(); t.Key = Encoding.UTF8.GetBytes("ThisIsA24ByteKeyForTDES!"); t.IV = Seq(8, 3, 9); t.Mode = System.Security.Cryptography.CipherMode.CFB; t.FeedbackSize = 8;
+    v["tdes_cfb8"] = Hex(Cat(t.IV, Net(t, json)));
+    a = Aes.Create(); a.Key = Encoding.UTF8.GetBytes("MySecretKey12345"); a.IV = Seq(16, 11, 5);
+    a.Padding = PaddingMode.ANSIX923; v["aes_x923"] = Hex(Cat(a.IV, Net(a, json)));
+    a.Padding = PaddingMode.ISO10126; v["aes_iso10126"] = Hex(Cat(a.IV, Net(a, json)));
+    // UTF-16 key
+    a = Aes.Create(); a.Key = Encoding.Unicode.GetBytes("clave123"); a.IV = new byte[16]; v["aes_utf16"] = Hex(Net(a, json));
+    // PasswordDeriveBytes
+    var salt = Encoding.UTF8.GetBytes("s@1tValue");
+    foreach (var (h, it) in new[] { ("SHA1", 100), ("MD5", 2), ("SHA1", 2) }) {
+      var pdb = new PasswordDeriveBytes("Pas5pr@se", salt, h, it);
+      var k = pdb.GetBytes(32); var iv = pdb.GetBytes(16);
+      v[$"pdb_{h}_{it}"] = Hex(k) + ":" + Hex(iv);
+    }
+    { var pdb = new PasswordDeriveBytes("Pas5pr@se", salt, "SHA1", 2); var r = new RijndaelManaged(); r.Key = pdb.GetBytes(32); r.IV = pdb.GetBytes(16); v["aes_pdb"] = Hex(Net(r, json)); }
+    { var pdb = new PasswordDeriveBytes("Pas5pr@se", salt); var k = pdb.GetBytes(16); var iv = pdb.GetBytes(8); var r = RC2.Create(); r.Key = k; r.IV = iv; v["rc2_pdb"] = Hex(Net(r, json)); }
+    { var pdb = new PasswordDeriveBytes("Pas5pr@se", null); v["pdb_nosalt"] = Hex(pdb.GetBytes(24)) + ":" + Hex(pdb.GetBytes(8)); }
+    { var r = RC2.Create(); r.Key = Encoding.UTF8.GetBytes("rc2key!!"); r.IV = Seq(8, 1, 40); v["rc2_cbc"] = Hex(Cat(r.IV, Net(r, json))); }
+    // PBKDF2 SHA-512
+    { var d = new Rfc2898DeriveBytes("Pas5pr@se", salt, 10000, HashAlgorithmName.SHA512); var r = Aes.Create(); r.Key = d.GetBytes(32); r.IV = d.GetBytes(16); v["aes_pbkdf2_512"] = Hex(Net(r, json)); }
+    // BouncyCastle: CTR, OFB, Blowfish-CBC, Rijndael-192-CBC
+    var key = Encoding.UTF8.GetBytes("MySecretKey12345"); var iv16 = Seq(16, 13, 7);
+    v["aes_ctr"] = Hex(Cat(iv16, BcBuf(new BufferedBlockCipher(new SicBlockCipher(new AesEngine())), new ParametersWithIV(new KeyParameter(key), iv16), json)));
+    v["aes_ofb"] = Hex(Cat(iv16, BcBuf(new BufferedBlockCipher(new OfbBlockCipher(new AesEngine(), 128)), new ParametersWithIV(new KeyParameter(key), iv16), json)));
+    var iv8 = Seq(8, 17, 1);
+    v["bf_cbc"] = Hex(Cat(iv8, BcBuf(new PaddedBufferedBlockCipher(new CbcBlockCipher(new BlowfishEngine()), new Pkcs7Padding()), new ParametersWithIV(new KeyParameter(Encoding.UTF8.GetBytes("blowfish-key")), iv8), json)));
+    v["bf_ecb"] = Hex(BcBuf(new PaddedBufferedBlockCipher(new BlowfishEngine(), new Pkcs7Padding()), new KeyParameter(Encoding.UTF8.GetBytes("blowfish-key")), json));
+    var iv24 = Seq(24, 5, 1);
+    v["r192_cbc"] = Hex(Cat(iv24, BcBuf(new PaddedBufferedBlockCipher(new CbcBlockCipher(new RijndaelEngine(192)), new Pkcs7Padding()), new ParametersWithIV(new KeyParameter(SHA256.HashData(Encoding.UTF8.GetBytes("unityKey"))), iv24), json)));
+    // RC4 (BouncyCastle), key = MD5 of the password
+    { var r = new RC4Engine(); r.Init(true, new KeyParameter(MD5.HashData(Encoding.UTF8.GetBytes("rc4pass")))); var o = new byte[json.Length]; r.ProcessBytes(json, 0, json.Length, o, 0); v["rc4_md5"] = Hex(o); }
+    Console.WriteLine(JsonSerializer.Serialize(v, new JsonSerializerOptions { WriteIndented = true }));
+  }
+}
