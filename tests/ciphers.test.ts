@@ -17,7 +17,8 @@ import { unlockDetection, unlock } from '../src/core/unlock';
 import { Doc } from '../src/core/doc';
 
 const V: Record<string, string> = JSON.parse(readFileSync('tests/fixtures/cipher-vectors.json', 'utf8'));
-const SAVE = readFileSync('tests/fixtures/save.json');
+// the vectors were made from the LF file; a Windows checkout (core.autocrlf) has CRLF
+const SAVE = Buffer.from(readFileSync('tests/fixtures/save.json', 'utf8').replace(/\r\n/g, '\n'));
 const enc = new TextEncoder(), dec = new TextDecoder();
 const u8 = (b: Buffer | Uint8Array) => new Uint8Array(b);
 const hex = (h: string) => u8(Buffer.from(h, 'hex'));
