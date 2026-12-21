@@ -607,7 +607,9 @@ export class Doc {
 
   /** i18n key explaining why the document cannot be changed at all (a read-only codec), or null. */
   readOnly(): string | null {
-    return this.layers.some(l => l.codec?.readOnly) ? 'readonly_nrbf' : null;
+    if (this.layers.some(l => l.codec?.readOnly)) return 'readonly_nrbf';
+    if (this.layers.some(l => l.cipher?.mac && !l.cipher.mac.key)) return 'readonly_mac';
+    return null;
   }
 
   private expandedIds(): Int32Array {
@@ -824,6 +826,6 @@ export class Doc {
 
   private cipherInfo(): CipherInfo | null {
     const c = this.layers.find(l => l.cipher)?.cipher;
-    return c ? { mode: c.mode, keyForm: c.keyForm, ivSource: c.ivSource, padding: c.padding } : null;
+    return c ? { mode: c.mode, keyForm: c.keyForm, ivSource: c.ivSource, padding: c.padding, mac: c.mac ? (c.mac.key ? '' : 'unknown-') + c.mac.hash.replace('-', '').toLowerCase() : null } : null;
   }
 }

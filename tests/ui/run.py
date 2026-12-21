@@ -195,7 +195,32 @@ async def binarywriter_schema(app: App):
     await app.open(FIX / 'save_binarywriter.dat', wait='.trow:has-text("playerName")')
     check(True, 'remembered schema is applied when the file is opened again')
 
-SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats), ('binarywriter_schema', 'es', binarywriter_schema)]
+async def signed_save(app: App):
+    """AES-CBC + HMAC-SHA256: without the MAC key it opens read only; with it in the salt field it saves re-signed."""
+    await app.start()
+    await app.open(FIX / 'save_aes_hmac.sav', wait='.unlock')
+    await app.pg.fill('.unlock input.inp', 'MySecretKey12345'); await app.pg.keyboard.press('Enter')
+    await app.pg.wait_for_selector('.trow', timeout=20000); await app.pg.wait_for_timeout(300)
+    await app.pg.click('.trow:has-text("version")'); await app.pg.wait_for_timeout(200)
+    check(await app.pg.locator('.detail .readonly:has-text("HMAC")').count() == 1, 'unknown HMAC key: detail panel explains read only')
+    check(await app.pg.locator('.tbtn:has-text("Exportar JSON")').count() == 1, 'Export JSON replaces Save')
+    await app.shot('hmac_readonly')
+    await app.open(FIX / 'save_aes_hmac.sav', wait='.unlock')
+    await app.pg.fill('.unlock input.inp', 'MySecretKey12345')
+    await app.pg.click('.unlock summary')
+    await app.pg.fill('.unlock-grid input.inp >> nth=0', 'MacKey-2024'); await app.pg.keyboard.press('Enter')
+    await app.pg.wait_for_selector('.trow', timeout=20000); await app.pg.wait_for_timeout(300)
+    await app.pg.click('.trow:has-text("version")'); await app.pg.wait_for_timeout(200)
+    await app.pg.fill('.detail input.inp >> nth=1', '13'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(300)
+    raw = await app.save_download('/tmp/jv-out-hmac.sav')
+    js = ("const c=require('crypto');const b=require('fs').readFileSync(process.argv[1]);const body=b.subarray(0,b.length-32);"
+          "const ok=c.createHmac('sha256','MacKey-2024').update(body).digest().equals(b.subarray(b.length-32));"
+          "const d=c.createDecipheriv('aes-128-cbc',Buffer.from('MySecretKey12345'),body.subarray(0,16));"
+          "process.stdout.write((ok?'MAC-OK ':'MAC-BAD ')+Buffer.concat([d.update(body.subarray(16)),d.final()]))")
+    out = subprocess.run(['node', '-e', js, '/tmp/jv-out-hmac.sav'], capture_output=True, text=True).stdout
+    check(out.startswith('MAC-OK') and '"version": 13' in out, 'saved file is AES-CBC again with a valid HMAC and the edit')
+
+SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats), ('binarywriter_schema', 'es', binarywriter_schema), ('signed_save', 'es', signed_save)]
 
 # ---------------- runner ----------------
 

@@ -34,7 +34,7 @@ APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBK
 | Parser tolerante | `core/parser.ts` → `parse(bytes)` | Índice `Parsed` en arrays tipados, `Issue[]` con línea/columna | Cualquier validación de texto JSON (también valores sueltos: `Doc.validateValue`) |
 | Detección por capas | `core/detect.ts` → `detect()`, `reapply()` | Quita y repone BOM, UTF-16, gzip, zlib, Base64; clasifica el payload (`looksBinary` evita tomar datos cifrados por texto) | Añadir capas nuevas (AES en fase 2) |
 | Códecs binarios | `core/codec.ts` → `decodeCodec`, `encodeCodec`; `core/msgpack.ts`, `core/bplist.ts`, `core/nrbf.ts`; árbol común en `core/jval.ts` | MessagePack y plist binario ⇄ JSON (lectura y guardado), BinaryFormatter → JSON (solo lectura, sin ejecutar nada). Capa `codec` al final de `layers` | Cualquier formato binario autodescriptivo nuevo: un `decodeX`/`encodeX` a `JVal` y su caso en `codec.ts` |
-| Cifrado | `core/aes.ts`, `core/cipher.ts`, `core/unlock.ts` | AES (ECB/CBC puro, GCM con WebCrypto), XOR, PBKDF2/SHA-256, búsqueda del esquema con la clave | Cualquier formato cifrado nuevo: un modo en `cipher.ts` y su candidato en `unlock.ts` |
+| Cifrado | `core/block.ts`, `core/aes.ts`, `core/des.ts`, `core/md5.ts`, `core/cipher.ts`, `core/unlock.ts` | Cifrados de bloque puros (AES, Rijndael-256, DES/TripleDES) con ECB/CBC, AES-GCM con WebCrypto, XOR, MD5/SHA-256/PBKDF2, HMAC al final, búsqueda del esquema con la clave | Cualquier formato cifrado nuevo: un modo en `cipher.ts` y su candidato en `unlock.ts` |
 | Modelo de documento | `core/doc.ts` → `class Doc` | Filas visibles, expansión, búsqueda, tablas, rutas, Newtonsoft, edición por splice, deshacer/rehacer, serializar | Cualquier operación sobre el documento abierto |
 | RPC con el worker | `core/worker.ts` + `lib/rpc.ts` → `core.*` | Llamadas asíncronas tipadas al `Doc`, transfiere `Uint8Array` | Toda nueva operación del núcleo: añadir en `api` (worker) **y** en `core` (rpc) |
 | Host | `lib/host.ts` | Abrir, guardar, guardar como, archivo de arranque, título, arrastrar, cierre, portapapeles, `store` | Todo lo que dependa de Tauri o del navegador |
@@ -51,15 +51,18 @@ APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBK
 ### `src/core/`
 - **`types.ts`**: `CipherMode`, `CIPHER_MODES` (único valor del archivo), `CipherInfo`, `UnlockInput`, `SchemaFail`, `PathSeg`, `Row`, `NodeDetail`, `DocInfo`, `EditOp`, `SearchOpts`, `SearchResult`, `Cell`, `TableInfo`, `TableRow`, `Issue`. Contrato entre worker y UI: todo tipo que cruce `rpc` va aquí.
 - **`parser.ts`**: `T_NULL…T_OBJ`, `isContainer`, `parse`, `computeLineStarts`, `lineOf`, `colOf`, `decodeRaw`, `decodeStringToken`, `quoteJson`.
-- **`aes.ts`**: `aesKey`, `aesEncryptBlocks`, `aesDecryptBlocks` (`iv` null = ECB), `pkcs7Pad`, `pkcs7Unpad`.
-- **`cipher.ts`**: `CipherParams`, `IvSource`, `Padding`, `decryptWith`, `encryptWith`, `splitIv`.
+- **`block.ts`**: `BlockCipher` (interfaz de un cifrado de bloque), `blocksEncrypt`, `blocksDecrypt` (`iv` null = ECB), `pkcs7Pad`, `pkcs7Unpad`, `padZeros`, `unpadZeros` (todos con tamaño de bloque).
+- **`aes.ts`**: `rijndael(key, nb)` genérico, `aes(key)` (bloque 16), `rijndael256(key)` (bloque 32, `RijndaelManaged`).
+- **`des.ts`**: `tripleDes(key)`: DES (8 bytes), TripleDES de 2 claves (16) o 3 claves (24).
+- **`md5.ts`**: `md5(data)`.
+- **`cipher.ts`**: `CipherParams`, `MacParams`, `IvSource`, `Padding`, `blockCipher(mode, key)`, `blockSize`, `isCbc`, `keyLengths`, `splitIv`, `hmac`, `decryptWith`, `encryptWith` (recalcula el HMAC; sin su clave lanza `err_codec_mac`).
 - **`unlock.ts`**: `unlock(data, input)`, `unlockDetection(det, input)`, `bytesForms(s)` (texto/hex/Base64).
 - **`detect.ts`**: `LayerType` (incluye los modos de cifrado y los códecs), `Layer.cipher`, `Layer.codec`, `PayloadKind`, `Detection`, `detect`, `reapply`, `gzip`/`gunzip`, `deflate`/`inflate`, `encodeUtf16`.
 - **`base64.ts`**: `looksLikeBase64`, `decodeBase64` (null si no es Base64), `encodeBase64`, `toBase64` (a string), `fromBase64` (de string; lanza `err_codec_base64`).
 - **`jval.ts`**: `JVal` (`JNum` guarda el literal, `JObj` los miembros en orden), `num`, `obj`, `isNum`, `isObj`, `isFloatLit`, `intLit`, `floatLit` (forma corta, float32 incluido), `floatOf`, `intOf` (bigint), `tagged` (objetos `{"$binary": …}`), `writeJson`, `readJson` (con `parse()`), `ByteWriter`, `ByteReader`.
 - **`codec.ts`**: `CodecType` (`msgpack`, `bplist`, `nrbf`, `schema`), `CodecParams` (`f32`, `readOnly`, `schema`, `lz4`), `decodeCodec(kind, bytes)` (null si no decodifica), `decodeSchemaCodec(schema, bytes)` (lanza `SchemaError`), `encodeCodec(params, json)` (lanza `err_codec_*`).
 - **`schema.ts`**: `parseSchema(text)` → `Schema` (`Field`, `Count`), `decodeWithSchema`, `encodeWithSchema` (los campos de longitud se reescriben con la longitud real de su array), `SchemaError` (`code`, `line`, `path`, `offset`, `extra`). Decimal de .NET (16 bytes) incluido.
-- **`msgpack.ts`**: `decodeMsgpack`, `encodeMsgpack`; LZ4 de MessagePack-CSharp: `looksLikeMsgpackLz4`, `unwrapLz4` (Lz4BlockArray / Lz4Block), `wrapLz4`, `Lz4Mode`.
+- **`msgpack.ts`**: `decodeMsgpack`, `encodeMsgpack`; LZ4 de MessagePack-CSharp: `looksLikeMsgpackLz4`, `unwrapLz4` (Lz4BlockArray / Lz4Block), `wrapLz4`, `Lz4Mode`; `msgpackPrefixOk(b)` (¿puede ser el principio de un MessagePack? Lo usa el filtro de `unlock.ts`).
 - **`lz4.ts`**: `lz4Decompress(src, outLen)` (bloque LZ4, con límites), `lz4Compress(src)` (greedy, LZ4 válido). **`bplist.ts`**: `decodeBplist`, `encodeBplist`. **`nrbf.ts`**: `decodeNrbf` (solo lectura; `List<T>` y `Dictionary<K,V>` aplanados).
 - **`doc.ts`** (`Doc`): `load`, `children`, `keyOf`, `isTable`, `rows`, `row`, `indexOfId`, `toggle`, `expandAll`, `reveal`, `path`, `detail`, `rawText`, `prettyText`, `resolveRef`, `search`, `tableInfo`, `tableRows`, `lines`, `fullText`, `hexRows`, `serialize`, `validateValue`, `apply`, `doUndo`, `doRedo`, `output(plain?)` (`plain`: solo el JSON, para exportar), `readOnly()` (clave i18n si el formato es de solo lectura), `info`. Internos útiles: `shortTypeName` (`$type` → nombre corto), `spliceBytes` (función del módulo), `skipWsComments`, `splice`/`doSplice`, `commitStructure` (tras cada reparse).
 - **`worker.ts`**: tabla `api` de métodos expuestos; `readSchema(text)` (lee el archivo abierto con un esquema: `{ info }` o `{ fail }`), `reopen()` (vuelve a la detección original); `formatText` crea un `Doc` temporal para formatear texto suelto.
@@ -122,6 +125,7 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 | Sustituir un rango de bytes | `spliceBytes` | `core/doc.ts` (privado) |
 | Ruta de un nodo como texto | `formatPath(f, segs)` | `lib/paths.ts` |
 | Cifrar / descifrar con un esquema conocido | `encryptWith`, `decryptWith` | `core/cipher.ts` |
+| Cifrado de bloque por modo y clave | `blockCipher`, `blocksEncrypt`/`blocksDecrypt` | `core/cipher.ts`, `core/block.ts` |
 | Interpretar lo que el usuario escribe como bytes | `bytesForms` | `core/unlock.ts` |
 | Comprimir / descomprimir | `gzip`, `gunzip`, `deflate`, `inflate` | `core/detect.ts` |
 | LZ4 en bloque | `lz4Compress`, `lz4Decompress` | `core/lz4.ts` |
@@ -141,13 +145,13 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 |---|---|---|
 | `tests/harness.ts` | `eq()` y `done()` comunes a todas las pruebas | — |
 | `tests/core.test.ts` | Núcleo: parser, errores, edición, capas, deshacer/rehacer, detección | `npm test` |
-| `tests/crypto.test.ts` | Cifrado: vectores FIPS-197, y saves hechos como en C# (CBC+IV+Base64, Rfc2898, ECB+SHA-256, GCM, gzip dentro, XOR, IV fijo con relleno a ceros, clave errónea, MessagePack y BinaryFormatter cifrados, Easy Save 3 con y sin gzip) con ida y vuelta | `npm test` |
+| `tests/crypto.test.ts` | Cifrado: vectores FIPS-197, y saves hechos como en C# (CBC+IV+Base64, Rfc2898, ECB+SHA-256, GCM, gzip dentro, XOR, IV fijo con relleno a ceros, clave errónea, MessagePack y BinaryFormatter cifrados, Easy Save 3 con y sin gzip, TripleDES/DES contra Node, Rijndael-256 contra BouncyCastle, MD5, HMAC-SHA256/SHA1 verificado y recalculado, HMAC sin clave = solo lectura) con ida y vuelta | `npm test` |
 | `tests/codec.test.ts` | Códecs: MessagePack (ida y vuelta idéntica, float32, enteros de 64 bits, `$map`, dentro de gzip+Base64, LZ4 de MessagePack-CSharp en los dos modos), LZ4 en bloque, plist binario, BinaryFormatter contra el JSON esperado, solo lectura, exportar, fuzzing de archivos dañados | `npm test` |
 | `tests/schema.test.ts` | Esquemas BinaryWriter: lenguaje y errores con línea, save real de .NET 8 idéntico byte a byte, edición con longitudes sincronizadas, valores fuera de rango, errores de lectura con ruta y byte, gzip alrededor, fuzzing | `npm test` |
 | `tests/lib.test.ts` | Utilidades: rutas, literales JSON, formato | `npm test` |
 | `tests/perf.ts` + `tests/gen.cjs` | Rendimiento con un archivo generado (400.000 jugadores ≈ 114 MB) | `npm run perf` |
-| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto, save cifrado, formatos binarios, esquema BinaryWriter (`--big`: 114 MB) | `npm run test:ui` |
-| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (clave `MySecretKey12345`), `save.msgpack`, `intkeys.msgpack`, `prefs.plist` (hechos con Python `msgpack`/`plistlib`), `save.nrbf` y `collections.nrbf` + su `.expected.json` (hechos con .NET 8), `save_binarywriter.dat` + `save_binarywriter.schema` (BinaryWriter de .NET 8), `save_lz4array.msgpack`, `save_lz4block.msgpack`, `save_lz4plain.msgpack` (MessagePack-CSharp 2.5) | — |
+| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto, save cifrado, formatos binarios, esquema BinaryWriter, save firmado con HMAC (`--big`: 114 MB) | `npm run test:ui` |
+| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (clave `MySecretKey12345`), `save_aes_hmac.sav` (misma clave + HMAC-SHA256 con clave `MacKey-2024`), `save.msgpack`, `intkeys.msgpack`, `prefs.plist` (hechos con Python `msgpack`/`plistlib`), `save.nrbf` y `collections.nrbf` + su `.expected.json` (hechos con .NET 8), `save_binarywriter.dat` + `save_binarywriter.schema` (BinaryWriter de .NET 8), `save_lz4array.msgpack`, `save_lz4block.msgpack`, `save_lz4plain.msgpack` (MessagePack-CSharp 2.5) | — |
 | `tests/msgpack-lz4-gen/` | Programa C# que genera los `save_lz4*.msgpack` con MessagePack-CSharp (paquete NuGet solo para este generador, no para la app) | — |
 | `tests/binarywriter-gen/` | Programa C# que genera `save_binarywriter.dat`: `dotnet run -- tests/fixtures` | — |
 | `tests/nrbf-gen/` | Programa C# (.NET 8, BinaryFormatter activado a propósito) que genera los `.nrbf` de prueba: `dotnet run -- tests/fixtures`. Solo para regenerarlos, no forma parte de la app ni del CI | — |

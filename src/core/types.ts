@@ -2,9 +2,9 @@ import type { Issue } from './parser';
 import type { LayerType, PayloadKind } from './detect';
 import type { IvSource, Padding } from './cipher';
 
-export type CipherMode = 'aes-cbc' | 'aes-ecb' | 'aes-gcm' | 'xor';
+export type CipherMode = 'aes-cbc' | 'aes-ecb' | 'aes-gcm' | 'tdes-cbc' | 'tdes-ecb' | 'r256-cbc' | 'r256-ecb' | 'xor';
 /** The only value in this file: the cipher list shared by the worker and the key form. */
-export const CIPHER_MODES: CipherMode[] = ['aes-cbc', 'aes-ecb', 'aes-gcm', 'xor'];
+export const CIPHER_MODES: CipherMode[] = ['aes-cbc', 'aes-ecb', 'aes-gcm', 'tdes-cbc', 'tdes-ecb', 'r256-cbc', 'r256-ecb', 'xor'];
 
 export type PathSeg = { k: string } | { i: number };
 
@@ -73,7 +73,8 @@ export interface DocInfo {
   readOnly: string | null;
 }
 
-export interface CipherInfo { mode: CipherMode; keyForm: string; ivSource: IvSource; padding: Padding; }
+/** `mac`: 'sha256' / 'sha1' when an HMAC at the end was verified, 'unknown-…' when its key was not found (read only). */
+export interface CipherInfo { mode: CipherMode; keyForm: string; ivSource: IvSource; padding: Padding; mac: string | null; }
 
 /** Why a BinaryWriter schema did not fit: i18n `code`, schema `line`, data `path` and byte `offset`. */
 export interface SchemaFail { code: string; line: number; path: string; offset: number; extra: string; }

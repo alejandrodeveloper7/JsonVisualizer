@@ -4,7 +4,7 @@ _Última actualización: 2026-12-21_
 
 ## Estado
 
-**v0.5.0: Easy Save 3 cifrado y MessagePack con LZ4.** **Fase 3b (BinaryWriter con esquema): v0.4.0.** El usuario escribe los campos y la app lee, edita y guarda el binario igual byte a byte. **Fase 3a (binarios autodescriptivos): v0.3.0.** MessagePack y plist binario se abren como árbol, se editan y se guardan en su formato; BinaryFormatter se lee sin ejecutar nada y se exporta a JSON. **Fase 2 (saves cifrados): v0.2.0.** Con la clave del juego abre saves en AES-CBC, ECB, GCM o XOR, y busca solo el esquema. Al guardar vuelve a cifrar igual. Fase 1 (visor y editor) terminada en v0.1.x y probada en Windows por el usuario.
+**v0.6.0: más cifrados.** TripleDES/DES, Rijndael-256, claves MD5 y firma HMAC al final (verificada y recalculada al guardar; sin su clave, solo lectura). **v0.5.0: Easy Save 3 cifrado y MessagePack con LZ4.** **Fase 3b (BinaryWriter con esquema): v0.4.0.** El usuario escribe los campos y la app lee, edita y guarda el binario igual byte a byte. **Fase 3a (binarios autodescriptivos): v0.3.0.** MessagePack y plist binario se abren como árbol, se editan y se guardan en su formato; BinaryFormatter se lee sin ejecutar nada y se exporta a JSON. **Fase 2 (saves cifrados): v0.2.0.** Con la clave del juego abre saves en AES-CBC, ECB, GCM o XOR, y busca solo el esquema. Al guardar vuelve a cifrar igual. Fase 1 (visor y editor) terminada en v0.1.x y probada en Windows por el usuario.
 
 Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en `main` publica su zip portable en Releases (ADR-016). Copia local del usuario en `Json Visualizer\App` y 15 archivos de prueba en `Json Visualizer\Pruebas` (con `LEEME_PRUEBAS.txt`).
 
@@ -27,7 +27,8 @@ Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en 
 3. ~~Fase 3a: lectura segura de BinaryFormatter, MessagePack y plist como árbol~~ (hecho en v0.3.0, 2026-12-21). Pendiente de que el usuario la pruebe con saves reales.
 4. ~~Fase 3b: binario con esquema (BinaryWriter)~~ (hecho en v0.4.0, 2026-12-21).
 5. ~~Cifrado de Easy Save 3 y MessagePack con LZ4~~ (hecho en v0.5.0, 2026-12-21; ADR-026, ADR-027).
-6. Siguientes candidatos: más cifrados (TripleDES, Rijndael-256, claves MD5, HMAC al final). Posibles mejoras del esquema: condicionales por versión, big endian, enums con nombre.
+6. ~~Más cifrados: TripleDES/DES, Rijndael-256, claves MD5, HMAC al final~~ (hecho en v0.6.0, 2026-12-21; ADR-028 a ADR-030).
+7. Siguientes candidatos: mejoras del esquema (condicionales por versión, big endian, enums con nombre); esquema dentro de un cifrado.
 
 ## Fase 3b: lo que hay
 
@@ -49,7 +50,7 @@ Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en 
 - Formas de clave: texto, hex, Base64, SHA-256 del texto, PBKDF2 (Rfc2898DeriveBytes: SHA-1/SHA-256, 1000/10000 iteraciones o las indicadas, Key + IV derivados).
 - IV: delante del archivo, fijo (indicado), a ceros, derivado, igual a la clave. Relleno PKCS#7 o ceros.
 - Interfaz: `UnlockPanel` en la vista Hex para archivos cifrados, binarios o de texto; la capa sale con candado en la barra de formato.
-- No soportado todavía: TripleDES/DES, Rijndael con bloque de 256 bits, claves MD5, HMAC añadido al final. Easy Save 3 cifrado: hecho en v0.5.0. Añadirlos = un candidato más en `unlock.ts` y su modo en `cipher.ts`.
+- Añadido después: Easy Save 3 (v0.5.0); TripleDES/DES, Rijndael-256, claves MD5 y HMAC-SHA256/SHA1 al final (v0.6.0). Un cifrado de bloque nuevo = un `BlockCipher`, su modo en `cipher.ts` y su entrada en el bucle de `unlock.ts`.
 
 ## Deuda técnica
 
