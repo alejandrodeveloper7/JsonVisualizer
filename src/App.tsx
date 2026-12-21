@@ -5,7 +5,7 @@ import type { DocInfo, EditOp, Row, Issue } from './core/types';
 import { Lang, LangCtx, translate } from './lib/i18n';
 import * as host from './lib/host';
 import { jsonPath, PATH_FORMATS } from './lib/paths';
-import { baseName } from './lib/format';
+import { baseName, withExt } from './lib/format';
 import { isContainer } from './core/parser';
 import { useStoredState } from './hooks/useStoredState';
 import { useRecentFiles } from './hooks/useRecentFiles';
@@ -143,21 +143,25 @@ export default function App() {
     if (f) await loadFile(f);
   }), [guardDirty, loadFile]);
 
+  /** Saves in the file's own format; a read-only format (BinaryFormatter) is exported as plain JSON instead. */
   const doSave = useCallback(async (asNew: boolean) => {
     if (!info || info.kind !== 'json') return;
+    const plain = !!info.readOnly;
     try {
-      const bytes = await core.output();
+      const bytes = await core.output(plain);
       if (!host.isTauri) {
-        host.webDownload(info.name, bytes);
-        applyInfo(await core.markSaved());
-        showToast(t('web_download', { n: info.name }));
+        const name = plain ? withExt(info.name, '.json') : info.name;
+        host.webDownload(name, bytes);
+        if (!plain) applyInfo(await core.markSaved());
+        showToast(t('web_download', { n: name }));
         return;
       }
-      let target = path;
+      let target = plain ? null : path;
       if (asNew || !target) {
-        target = await host.saveAsDialog(path ?? info.name);
+        target = await host.saveAsDialog(plain ? withExt(path ?? info.name, '.json') : path ?? info.name);
         if (!target) return;
       }
+      if (plain) { await host.saveToPath(target, bytes, false); showToast(t('exported', { n: baseName(target) })); return; }
       const wantBackup = !asNew && !backedUp.current.has(target);
       const bak = await host.saveToPath(target, bytes, wantBackup);
       if (wantBackup) backedUp.current.add(target);
@@ -165,7 +169,10 @@ export default function App() {
       applyInfo(await core.markSaved());
       showToast(bak ? t('saved_backup', { b: baseName(bak) }) : t('saved_ok'));
     } catch (e) {
-      showToast(t('save_failed', { e: String((e as Error)?.message || e) }));
+      // binary formats refuse to save some JSON (syntax error, bad Base64…): explain which
+      const msg = String((e as Error)?.message || e);
+      const m = /err_codec_([a-z]+)(?::(\d+))?/.exec(msg);
+      showToast(t('save_failed', { e: m ? t('err_codec_' + m[1], { l: m[2] || '' }) : msg }));
     }
   }, [info, path, applyInfo, showToast, t, addRecent]);
 
@@ -383,8 +390,10 @@ export default function App() {
           <div className="brand"><span className="logo">{'{ }'}</span><span>Json Visualizer</span></div>
           <div className="tgroup">
             <button className="tbtn" onClick={openDialog} title={t('open') + ' (Ctrl+O)'}><Icon d={I.open} /><span>{t('open')}</span></button>
-            <button className="tbtn" onClick={() => doSave(false)} disabled={!isJson || (!dirty && !!path)} title={t('save') + ' (Ctrl+S)'}><Icon d={I.save} /><span>{t('save')}</span></button>
-            {host.isTauri && <button className="tbtn icon" onClick={() => doSave(true)} disabled={!isJson} title={t('save_as') + ' (Ctrl+Shift+S)'}><Icon d={I.saveAs} /></button>}
+            {info?.readOnly
+              ? <button className="tbtn" onClick={() => doSave(true)} title={t('export_json_hint')}><Icon d={I.saveAs} /><span>{t('export_json')}</span></button>
+              : <button className="tbtn" onClick={() => doSave(false)} disabled={!isJson || (!dirty && !!path)} title={t('save') + ' (Ctrl+S)'}><Icon d={I.save} /><span>{t('save')}</span></button>}
+            {host.isTauri && !info?.readOnly && <button className="tbtn icon" onClick={() => doSave(true)} disabled={!isJson} title={t('save_as') + ' (Ctrl+Shift+S)'}><Icon d={I.saveAs} /></button>}
           </div>
           <div className="tgroup">
             <button className="tbtn icon" onClick={undo} disabled={!info?.canUndo} title={t('undo') + ' (Ctrl+Z)'}><Icon d={I.undo} /></button>

@@ -95,3 +95,20 @@ Formato: contexto → decisión → motivo → consecuencias. Las decisiones no 
 ## ADR-020 · La clave nunca se guarda (2026-12-20)
 - **Decisión:** la clave vive en el estado de `UnlockPanel` mientras se escribe y en el `Layer` del worker mientras el archivo está abierto. No va a `localStorage`, ni a recientes, ni a `DocInfo`.
 - **Consecuencias:** al volver a abrir el archivo hay que escribirla otra vez.
+
+## ADR-021 · Fase 3: los binarios autodescriptivos se convierten en texto JSON con una capa de códec (2026-12-21)
+- **Alternativas:** un lector por formato que construya el índice `Parsed` directamente (lo que preveía `architecture.md`); vistas propias por formato.
+- **Decisión:** `codec.ts` decodifica MessagePack, plist binario y BinaryFormatter a texto JSON y añade una capa `codec` al final de `layers`. Al guardar, `reapply()` reparsea el JSON y lo vuelve a codificar.
+- **Motivo:** el usuario eligió "Autodescriptivos primero". Así se reutiliza todo sin tocarlo: árbol, tabla, texto, búsqueda, rutas, Newtonsoft, edición por splice, deshacer y las capas externas (gzip, Base64, cifrado). Un `Parsed` propio habría obligado a reescribir la edición, que trabaja sobre bytes JSON.
+- **Consecuencias:** el archivo ocupa más en memoria (texto JSON además del binario) y guardar cuesta un reparse completo; con saves de juego (KB a pocos MB) no se nota. Guardar MessagePack sin cambios da el mismo archivo byte a byte si el original usaba las codificaciones mínimas (lo normal); plist da un archivo equivalente pero no idéntico (sin deduplicar objetos).
+
+## ADR-022 · Tipos sin equivalente JSON como objetos marcados con `$` (2026-12-21)
+- **Decisión:** bytes → `{"$binary": base64}`; extensión MessagePack → `{"$ext": tipo, "$data": base64}`; mapas con claves no string → `{"$map": [[clave, valor], …]}`; fechas plist → `{"$date": "ISO"}` (o segundos desde 2001 si el ISO perdería precisión); UID → `{"$uid": n}`; set → `{"$set": […]}`.
+- **Números:** se guarda el literal (`JNum`). Los enteros de 64 bits no pierden precisión (bigint) y los floats siempre llevan punto (`2.0`), así entero y float no se confunden al volver. Los float32 se muestran en su forma corta (`0.1`) y se escriben como float32 si el archivo solo tenía float32; si mezcla, como float64.
+- **Alternativas:** guardar los tipos aparte por ruta (se rompe al añadir o mover nodos); mostrar bytes como arrays de números (ilegible).
+- **Consecuencias:** un objeto real cuya única clave sea `$binary` (o `$date`…) se escribiría como ese tipo. Es improbable en un save y queda documentado.
+
+## ADR-023 · BinaryFormatter solo en lectura, con exportar a JSON (2026-12-21)
+- **Decisión:** `nrbf.ts` analiza los registros MS-NRBF sin cargar tipos ni ejecutar nada, con límites de profundidad, de elementos (16 M) y de bytes en cada lectura. La salida imita Newtonsoft (`$id`, `$type` sin versión ni clave pública, `$ref` para objetos compartidos o ciclos; `List<T>` como `$values`, `Dictionary<string,T>` como objeto; campos `<X>k__BackingField` como `X`; `byte[]` como `$binary`; `DateTime` en ISO con 7 decimales; `TimeSpan` como .NET lo imprime).
+- **Motivo:** volver a escribir NRBF exige reconstruir metadatos de clases y bibliotecas que la vista JSON simplifica (listas, diccionarios, nombres); hacerlo mal rompería el save del juego. Leerlo ya resuelve el caso de uso principal (depurar qué guardó el juego).
+- **Consecuencias:** `Doc.readOnly()` bloquea toda edición (también `replaceText`); la barra cambia Guardar por "Exportar JSON". Los registros de llamadas remotas (21/22) no se soportan y el archivo se queda en Hex. Los `.nrbf` de prueba se generan con .NET 8 (`tests/nrbf-gen/`), no a mano, para probar contra el formato real.

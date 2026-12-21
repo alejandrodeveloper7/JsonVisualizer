@@ -168,7 +168,7 @@ export const DetailPanel = forwardRef<DetailHandle, Props>(function DetailPanel(
         </section>
       )}
 
-      {!editable && <p className="readonly">{t('readonly_error')}</p>}
+      {!editable && <p className="readonly">{t(info.readOnly || 'readonly_error')}</p>}
 
       {d.inObject && (
         <section>
