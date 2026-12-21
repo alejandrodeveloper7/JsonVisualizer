@@ -16,7 +16,7 @@ import { StatusBar } from './components/StatusBar';
 import { InfoBar } from './components/InfoBar';
 import { Welcome } from './components/Welcome';
 import { SearchBox } from './components/SearchBox';
-import { describeCipher } from './components/UnlockPanel';
+import { describeCipher } from './lib/cipherText';
 import { TreeView, TreeHandle } from './components/TreeView';
 import { DetailPanel, DetailHandle } from './components/DetailPanel';
 import { TableView } from './components/TableView';

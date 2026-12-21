@@ -81,3 +81,15 @@ Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes 
 - **Causa:** el prefijo de 2 KB cubría el archivo entero, relleno PKCS#7 incluido, y `msgpackPrefixOk` rechaza bytes después del documento.
 - **Arreglo:** si el prefijo es todo el cuerpo, se le quita el relleno (PKCS#7 o ceros) antes de comprobarlo.
 - **Regla:** un filtro sobre "los primeros N bytes" debe probarse con archivos más cortos que N (ver E-011).
+
+## E-016 · Con todos los cifrados, una clave errónea "abría" archivos pequeños — 2026-12-21
+- **Qué pasó:** en una prueba con 300 archivos aleatorios de 32 a 680 bytes, 12 se abrían con una clave inventada: como texto de 4 bytes, como JSON que empezaba por un dígito o como un MessagePack `[127, 6, 85]`.
+- **Causa:** miles de esquemas por archivo; los archivos cortos (y el resto tras quitar un supuesto HMAC) dejan pocas comprobaciones, y `detect()` llama JSON a cualquier cosa que empiece por un dígito. Los MessagePack aleatorios pasaban con un bin cuya longitud caía justo en el final.
+- **Arreglo:** `convincing()` (ADR-034) y el recuento de bytes de bin en `msgpackScan`.
+- **Regla:** al añadir esquemas a la búsqueda, pasa la prueba de archivos aleatorios con clave errónea (cientos, tamaños pequeños), no solo un caso.
+
+## E-017 · El filtro de MessagePack dejaba pasar ruido con un bin largo, y cada paso costaba un descifrado entero — 2026-12-21
+- **Qué pasó:** con CFB-8 una clave errónea en 210 KB tardaba 2 s por modo (65 s en total en 640 KB).
+- **Causa:** `msgpackPrefixOk` daba por buena una cabecera bin16/bin32 que se salía de los 2 KB mirados; el 2 % de los candidatos llegaba a descifrar el archivo entero, y en CFB-8 eso es un cifrado de bloque por byte. Además, AES cifraba con `xtime` calculado en cada paso (los modos de flujo usan el cifrado, no el descifrado).
+- **Arreglo:** el valor largo debe caber en el archivo y la comprobación continúa tras él con `modeDecryptAt`; tablas para `MixColumns` y `ShiftRows` junto con `SubBytes`.
+- **Regla:** mide la clave errónea por modo (`algo`/`mode` en `UnlockInput`): un filtro que deja pasar poco puede seguir costando mucho si lo que viene detrás es caro.

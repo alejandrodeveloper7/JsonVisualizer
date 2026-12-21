@@ -45,8 +45,8 @@
 
 1. `detect()` clasifica el archivo como `encrypted` (o `binary`/`text` si es pequeño) y la vista Hex muestra `UnlockPanel`.
 2. `core.unlock({ key, salt?, iv?, iterations?, mode? })` → el worker reintenta los bytes que guardó en `open()` con `unlockDetection()`.
-3. `unlock()` genera candidatos (forma de clave × cifrado AES/TripleDES/Rijndael-256 × modo × origen del IV × relleno), descarta pronto los que dan ruido (dos bloques, prefijo de 2 KB, relleno del último bloque; ADR-030) y acepta el primero cuyo resultado reconoce `detect()` (JSON primero). Si el archivo es Base64 de algo cifrado, quita antes el Base64. Si nada encaja, prueba a quitar un HMAC del final (ADR-029).
-   Los cifrados de bloque implementan `BlockCipher` (`core/block.ts`); `cipher.ts` elige el que toca por el modo.
+3. `unlock()` genera candidatos (forma de clave × cifrado × modo × origen del IV; `kdf.ts` deriva las claves), descarta pronto los que dan ruido (32 bytes, 256 bytes, 2 KB y lo que sigue a un bin largo, último byte del último bloque; ADR-030, ADR-034), lee el relleno de los datos (ADR-032) y acepta el primero cuyo resultado reconoce `detect()` y es convincente (JSON primero). Si el archivo es Base64 de algo cifrado, quita antes el Base64. Si nada encaja, prueba a quitar un HMAC del final (ADR-029).
+   Los cifrados de bloque implementan `BlockCipher` (`core/block.ts`, que también tiene los modos y rellenos); `cipher.ts` elige el que toca por el modo (`algoritmo-modo`); RC4 y XXTEA están en `stream.ts`. La interfaz nombra cifrados y capas con `lib/cipherText.ts`.
 4. La detección resultante es `capas externas + { type: 'aes-cbc', cipher } + capas internas`, y se abre como cualquier JSON.
 5. Al guardar, `reapply()` llama a `encryptWith()` para esa capa. La clave vive solo en el worker (en el `Layer`); `DocInfo.cipher` lleva el esquema sin la clave.
 

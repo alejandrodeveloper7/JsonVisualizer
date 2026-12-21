@@ -220,7 +220,25 @@ async def signed_save(app: App):
     out = subprocess.run(['node', '-e', js, '/tmp/jv-out-hmac.sav'], capture_output=True, text=True).stdout
     check(out.startswith('MAC-OK') and '"version": 13' in out, 'saved file is AES-CBC again with a valid HMAC and the edit')
 
-SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats), ('binarywriter_schema', 'es', binarywriter_schema), ('signed_save', 'es', signed_save)]
+async def other_ciphers(app: App):
+    """Blowfish-CBC save: narrowed with the algorithm selector, opened, edited and saved; the format bar names the cipher."""
+    await app.start()
+    await app.open(FIX / 'save_blowfish.sav', wait='.unlock')
+    await app.pg.click('.unlock summary')
+    await app.pg.select_option('.unlock-grid select >> nth=0', 'bf')
+    await app.pg.select_option('.unlock-grid select >> nth=1', 'cbc')
+    await app.pg.fill('.unlock input.inp >> nth=0', 'blowfish-key'); await app.pg.keyboard.press('Enter')
+    await app.pg.wait_for_selector('.trow', timeout=20000); await app.pg.wait_for_timeout(300)
+    check(await app.pg.locator('.pipeline .layer.locked:has-text("Blowfish-CBC")').count() == 1, 'pipeline shows the Blowfish-CBC layer')
+    title = await app.pg.locator('.pipeline .layer.locked').get_attribute('title')
+    check('Blowfish-CBC' in title and 'IV' in title, f'cipher tooltip describes the scheme ({title})')
+    await app.shot('blowfish_open')
+    await app.pg.click('.trow:has-text("version")'); await app.pg.wait_for_timeout(200)
+    await app.pg.fill('.detail input.inp >> nth=1', '13'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(300)
+    raw = await app.save_download('/tmp/jv-out-bf.sav')
+    check(len(raw) % 8 == 0 and raw[:8] == (FIX / 'save_blowfish.sav').read_bytes()[:8], 'saved as Blowfish-CBC with the same IV in front')
+
+SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats), ('binarywriter_schema', 'es', binarywriter_schema), ('signed_save', 'es', signed_save), ('other_ciphers', 'en', other_ciphers)]
 
 # ---------------- runner ----------------
 
