@@ -4,12 +4,14 @@
 
 import { JVal, obj, isNum, isObj, intLit, floatLit, floatOf, intOf, isFloatLit, tagged, ByteReader, ByteWriter } from './jval';
 import { fromBase64, toBase64 } from './base64';
+import { lz4Compress, lz4Decompress } from './lz4';
 
 const MAX_DEPTH = 512;
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 const enc = new TextEncoder();
 
-export interface MsgpackInfo { f32: boolean; }
+/** `lz4`: the payload was LZ4-compressed by MessagePack-CSharp and is compressed again on save. */
+export interface MsgpackInfo { f32: boolean; lz4?: Lz4Mode; }
 
 export function decodeMsgpack(b: Uint8Array): { value: JVal; info: MsgpackInfo } {
   const r = new ByteReader(b);
@@ -154,5 +156,71 @@ export function encodeMsgpack(v: JVal, info: MsgpackInfo): Uint8Array {
     if (isObj(x)) { len(x.o.length, 0x80, 15, null, 0xde, 0xdf); for (const [k, e] of x.o) { val(k); val(e); } }
   };
   val(v);
+  return w.out();
+}
+
+// ---- MessagePack-CSharp LZ4 compression ----
+// Lz4BlockArray: [ext 98 (uncompressed length of each block, as MessagePack ints), bin, bin…]
+// Lz4Block:      ext 99 = int32 uncompressed length (0xd2 + 4 bytes) + one LZ4 block
+export type Lz4Mode = 'array' | 'block';
+const EXT_ARRAY = 98, EXT_BLOCK = 99;
+
+/** True when the bytes start like an LZ4-compressed MessagePack-CSharp payload (they look random otherwise). */
+export function looksLikeMsgpackLz4(b: Uint8Array): boolean {
+  if (b.length < 4) return false;
+  const extType = (p: number) => (b[p] >= 0xd4 && b[p] <= 0xd8 ? b[p + 1] : b[p] === 0xc7 ? b[p + 2] : b[p] === 0xc8 ? b[p + 3] : b[p] === 0xc9 ? b[p + 5] : -1);
+  const first = b[0] >= 0x92 && b[0] <= 0x9f ? 1 : b[0] === 0xdc ? 3 : b[0] === 0xdd ? 5 : 0;
+  return (first > 0 && extType(first) === EXT_ARRAY) || extType(0) === EXT_BLOCK;
+}
+
+/** The plain MessagePack inside an LZ4 wrapper, or null when the value is not one. */
+export function unwrapLz4(v: JVal): { raw: Uint8Array; mode: Lz4Mode } | null {
+  const ext = (x: JVal | undefined, type: number) => {
+    const e = x !== undefined ? tagged(x, '$ext', ['$data']) : null;
+    return e && isNum(e.o[0][1]) && e.o[0][1].n === String(type) && typeof e.o[1][1] === 'string' ? fromBase64(e.o[1][1]) : null;
+  };
+  const blk = ext(v, EXT_BLOCK);
+  if (blk) {
+    if (blk.length < 5 || blk[0] !== 0xd2) throw new Error('lz4 header');
+    const n = new DataView(blk.buffer, blk.byteOffset).getInt32(1);
+    return { raw: lz4Decompress(blk.subarray(5), n), mode: 'block' };
+  }
+  if (!Array.isArray(v)) return null;
+  const lens = ext(v[0], EXT_ARRAY);
+  if (!lens) return null;
+  const sizes: number[] = [];
+  const r = decodeMsgpack(new Uint8Array([0xdc, (v.length - 1) >> 8, (v.length - 1) & 0xff, ...lens])).value; // the lengths, read as one array
+  if (!Array.isArray(r)) throw new Error('lz4 lengths');
+  for (const x of r) sizes.push(isNum(x) ? Number(x.n) : -1);
+  const parts = v.slice(1).map((x, k) => {
+    const bin = tagged(x, '$binary');
+    if (!bin || typeof bin.o[0][1] !== 'string') throw new Error('lz4 block');
+    return lz4Decompress(fromBase64(bin.o[0][1]), sizes[k]);
+  });
+  const raw = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
+  let o = 0;
+  for (const p of parts) { raw.set(p, o); o += p.length; }
+  return { raw, mode: 'array' };
+}
+
+/** Wraps plain MessagePack the way MessagePack-CSharp does (one block). */
+export function wrapLz4(raw: Uint8Array, mode: Lz4Mode): Uint8Array {
+  const block = lz4Compress(raw);
+  const w = new ByteWriter();
+  const extHead = (n: number, type: number) => {
+    const fix = [1, 2, 4, 8, 16].indexOf(n);
+    if (fix >= 0) w.u8(0xd4 + fix);
+    else if (n < 0x100) { w.u8(0xc7); w.u8(n); } else if (n < 0x10000) { w.u8(0xc8); w.u16(n); } else { w.u8(0xc9); w.u32(n); }
+    w.u8(type);
+  };
+  if (mode === 'block') {
+    extHead(5 + block.length, EXT_BLOCK);
+    w.u8(0xd2); w.u32(raw.length); w.bytes(block);
+  } else {
+    const len = encodeMsgpack(intLit(raw.length), { f32: false });
+    w.u8(0x92);
+    extHead(len.length, EXT_ARRAY); w.bytes(len);
+    w.u8(0xc6); w.u32(block.length); w.bytes(block);
+  }
   return w.out();
 }

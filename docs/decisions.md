@@ -123,3 +123,14 @@ Formato: contexto → decisión → motivo → consecuencias. Las decisiones no 
 - **Decisión:** el último esquema que funcionó se guarda en `localStorage` (`jv.schemas`, por nombre de archivo) y se aplica solo al volver a abrir un archivo con ese nombre. Si deja de encajar, se ve el error y el formulario con el esquema.
 - **Motivo:** los saves de un juego suelen llamarse igual (`slot1.dat`, `save.bin`) y el esquema describe el formato, no contiene nada secreto (a diferencia de la clave, ADR-020).
 - **Alternativas:** archivo `.schema` junto al save (ensucia la carpeta del juego); no recordar (hay que pegarlo cada vez).
+
+## ADR-026 · Easy Save 3 como un candidato más de la búsqueda de clave (2026-12-21)
+- **Decisión:** `unlock()` prueba primero el esquema de Easy Save 3: AES-128-CBC con el IV delante y clave `Rfc2898DeriveBytes(contraseña, IV, 100)` (SHA-1). Es una sola derivación PBKDF2 barata (100 iteraciones), así que no ralentiza la búsqueda. Si el ES3 guarda con compresión, el gzip de dentro lo quita `detect()` como siempre.
+- **Motivo:** Easy Save 3 es el asset de guardado más usado en Unity; su JSON sin cifrar ya se abría, el cifrado no, porque la sal es el IV de cada archivo y no algo que el usuario pueda escribir.
+- **Consecuencias:** al guardar se reutiliza el IV (ADR-019), así que la clave derivada sigue valiendo y el juego lo lee.
+
+## ADR-027 · LZ4 propio para MessagePack-CSharp (2026-12-21)
+- **Decisión:** `core/lz4.ts` implementa el formato de bloque LZ4 (descompresión con límites y un compresor greedy sencillo). `msgpack.ts` reconoce `Lz4BlockArray` (array con ext 98 + bloques bin) y `Lz4Block` (ext 99), y al guardar vuelve a comprimir en el mismo modo con un solo bloque.
+- **Motivo:** es la compresión por defecto que ofrece MessagePack-CSharp. Sin dependencias (ADR del proyecto: núcleo sin paquetes); el formato de bloque son ~80 líneas.
+- **Alternativas:** paquete npm `lz4js` (dependencia por algo pequeño); solo lectura (impediría guardar).
+- **Consecuencias:** el archivo guardado no es idéntico byte a byte al original (otro compresor), pero MessagePack-CSharp lo lee: comprobado con la librería real. Comprime algo menos que el LZ4 oficial.
