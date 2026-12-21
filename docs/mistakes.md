@@ -1,101 +1,101 @@
-# Errores ya cometidos
+# Mistakes already made
 
-Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes de empezar una tarea.
+Each entry: what happened → cause → fix → how to avoid it. Read it before starting a task.
 
-## E-001 · Guardar dejaba el documento sin datos (buffer "detached") — 2026-12-19
-- **Qué pasó:** tras guardar, el documento en el worker quedaba vacío.
-- **Causa:** `output()` devolvía el mismo `Uint8Array` que usaba el `Doc` cuando no había capas, y el worker lo **transfiere** al hilo de UI con `postMessage(..., [buffer])`, que deja el original inservible.
-- **Arreglo:** `Doc.output()` devuelve una copia si el buffer es el propio (`out.slice()`).
-- **Regla:** nunca transfieras un buffer que el núcleo sigue usando. Todo lo que devuelva el worker como `Uint8Array` debe ser un buffer nuevo.
+## E-001 · Saving left the document without data ("detached" buffer), 2026-12-19
+- **What happened:** after saving, the document in the worker was empty.
+- **Cause:** `output()` returned the same `Uint8Array` the `Doc` used when there were no layers, and the worker **transfers** it to the UI thread with `postMessage(..., [buffer])`, which makes the original unusable.
+- **Fix:** `Doc.output()` returns a copy if the buffer is its own (`out.slice()`).
+- **Rule:** never transfer a buffer the core is still using. Everything the worker returns as a `Uint8Array` must be a new buffer.
 
-## E-002 · La marca de error en el margen salía desalineada — 2026-12-19
-- **Causa:** choque de nombres de clase CSS entre el margen de líneas y otro elemento.
-- **Regla:** usa nombres de clase específicos por componente (prefijo del componente) y busca en `styles.css` antes de crear uno.
+## E-002 · The error marker in the gutter was misaligned, 2026-12-19
+- **Cause:** a CSS class name clash between the line gutter and another element.
+- **Rule:** use component-specific class names (component prefix) and search `styles.css` before creating one.
 
-## E-003 · "Falta una coma" señalaba la línea siguiente — 2026-12-19
-- **Causa:** el error se reportaba en el token inesperado (inicio de la línea siguiente) y no donde falta la coma.
-- **Arreglo:** código `e_missing_comma_eol` que apunta al final de la línea anterior. Cubierto en `tests/core.test.ts` ("missing comma line/col").
-- **Regla:** los mensajes de error deben apuntar donde el usuario tiene que escribir, no donde el parser se dio cuenta. Añade un test con línea y columna.
+## E-003 · "Missing comma" pointed at the next line, 2026-12-19
+- **Cause:** the error was reported at the unexpected token (start of the next line), not where the comma is missing.
+- **Fix:** an `e_missing_comma_eol` code that points at the end of the previous line. Covered in `tests/core.test.ts` ("missing comma line/col").
+- **Rule:** error messages must point where the user has to type, not where the parser noticed. Add a test with line and column.
 
-## E-004 · Las pruebas de interfaz buscaban textos en español — 2026-12-19
-- **Causa:** los selectores de Playwright dependían de los textos visibles y la interfaz arrancó en inglés.
-- **Regla:** fija el idioma en las pruebas (`localStorage jv.lang`) o usa selectores que no dependan del texto.
+## E-004 · The UI tests looked for Spanish text, 2026-12-19
+- **Cause:** the Playwright selectors depended on visible text, and the UI started in English.
+- **Rule:** pin the language in tests (`localStorage jv.lang`) or use selectors that do not depend on text.
 
-## E-005 · No se pudo probar el `.exe` en un emulador de Windows — 2026-12-19
-- **Qué pasó:** Wine no logró arrancar la app en el entorno de desarrollo; se entregó sin haberla abierto en Windows.
-- **Regla:** cualquier cambio en `src-tauri/` o en la build se considera sin verificar hasta que el usuario confirme que arranca. Dilo explícitamente al entregar. (La v0.1.0 arrancó bien en el Windows del usuario el 2026-12-20.)
+## E-005 · The `.exe` could not be tested in a Windows emulator, 2026-12-19
+- **What happened:** Wine could not start the app in the development environment; it was delivered without having been opened on Windows.
+- **Rule:** any change in `src-tauri/` or the build is unverified until the user confirms it starts. Say so explicitly when delivering. (v0.1.0 started fine on the user's Windows on 2026-12-20.)
 
-## E-006 · Archivos grandes no se podían copiar al PC del usuario — 2026-12-19
-- **Causa:** límite de tamaño al copiar archivos a la carpeta del usuario.
-- **Arreglo:** el archivo de 100 MB se entregó comprimido (`.json.gz`), que la app abre directamente.
-- **Regla:** entrega archivos grandes comprimidos.
+## E-006 · Large files could not be copied to the user's PC, 2026-12-19
+- **Cause:** a size limit when copying files to the user's folder.
+- **Fix:** the 100 MB file was delivered compressed (`.json.gz`), which the app opens directly.
+- **Rule:** deliver large files compressed.
 
-## E-007 · Código duplicado entre componentes — detectado 2026-12-20
-- **Qué pasó:** `fmtBytes` copiada en dos sitios y dos conversiones texto → JSON con reglas distintas (una acepta `NaN`, la otra no), así que la tabla y el panel se comportan diferente con el mismo valor.
-- **Causa:** se escribió una utilidad local en cada componente en vez de buscar una existente.
-- **Arreglo (2026-12-20):** todo unificado en `lib/format.ts`, `lib/jsonValue.ts`, `lib/drag.ts` y `hooks/` (ver `progress.md`).
-- **Regla:** consulta `docs/catalog.md` → "Utilidades" antes de escribir un helper.
+## E-007 · Duplicated code between components, found 2026-12-20
+- **What happened:** `fmtBytes` copied in two places, and two text → JSON conversions with different rules (one accepts `NaN`, the other does not), so the table and the panel behaved differently with the same value.
+- **Cause:** a local utility was written in each component instead of looking for an existing one.
+- **Fix (2026-12-20):** all unified in `lib/format.ts`, `lib/jsonValue.ts`, `lib/drag.ts` and `hooks/` (see `progress.md`).
+- **Rule:** check `docs/catalog.md` → "Utilities" before writing a helper.
 
-## E-008 · Un `sed` sobre un patrón con barras borró la línea equivocada — 2026-12-20
-- **Qué pasó:** al quitar `baseName` de `host.ts` con `sed`, el patrón con `\\/` escapado a mano casó y reemplazó la línea entera por basura; lo detectó `tsc`.
-- **Regla:** para cambios de varias líneas o con barras y comillas, edita con una herramienta de reemplazo exacto y ejecuta `npm run typecheck` justo después.
+## E-008 · A `sed` on a pattern with slashes deleted the wrong line, 2026-12-20
+- **What happened:** while removing `baseName` from `host.ts` with `sed`, the hand-escaped `\\/` pattern matched and replaced the whole line with garbage; `tsc` caught it.
+- **Rule:** for multi-line changes, or ones with slashes and quotes, edit with an exact-replace tool and run `npm run typecheck` right after.
 
-## E-009 · Una prueba "aleatoria" fallaba 1 de cada 10 veces y escondía un bug real — 2026-12-20
-- **Qué pasó:** la prueba `entropy` genera 4 KB aleatorios. Si el primer byte salía `{`, `[` o `<`, el archivo se detectaba como JSON roto o XML en vez de cifrado. Un save cifrado de verdad podía abrirse como "JSON con error en la línea 1".
-- **Causa:** `looksLikeJsonStart` y la detección de XML miraban solo el primer carácter.
-- **Arreglo:** `looksBinary()` en `detect.ts`: si los primeros 4 KB tienen más bytes de control de los que tendría un texto algo dañado, no es JSON ni XML. Pruebas fijas para `{`, `[` y `<` delante de datos aleatorios; 1.000 ejecuciones seguidas sin fallo.
-- **Regla:** una prueba que falla "a veces" es un bug hasta que se demuestre lo contrario. Repite la prueba en bucle para reproducirlo y añade el caso concreto como prueba fija.
+## E-009 · A "random" test failed 1 in 10 times and hid a real bug, 2026-12-20
+- **What happened:** the `entropy` test generates 4 KB of random bytes. If the first byte was `{`, `[` or `<`, the file was detected as broken JSON or XML instead of encrypted. A real encrypted save could open as "JSON with an error on line 1".
+- **Cause:** `looksLikeJsonStart` and the XML detection only looked at the first character.
+- **Fix:** `looksBinary()` in `detect.ts`: if the first 4 KB have more control bytes than slightly damaged text would, it is not JSON or XML. Fixed tests for `{`, `[` and `<` in front of random data; 1,000 runs in a row without a failure.
+- **Rule:** a test that fails "sometimes" is a bug until proven otherwise. Run it in a loop to reproduce it and add the concrete case as a fixed test.
 
-## E-010 · Renombrar justo después de cambiar de nodo renombraba el nodo anterior — 2026-12-20
-- **Qué pasó:** en la prueba de interfaz, clic en `playTimeSeconds` + F2 + escribir renombró `settingsJson`, el nodo seleccionado antes. Pasaba en 3 de cada 4 ejecuciones tras cerrar el diálogo de JSON embebido.
-- **Causa:** el panel de detalles pide el nodo nuevo al worker de forma asíncrona; mientras llega sigue mostrando el anterior, y F2, el foco y "Aplicar" actuaban sobre ese.
-- **Arreglo:** `DetailPanel` solo es editable cuando el detalle cargado es el del nodo seleccionado (`fresh`). Un F2 o Intro pedido antes espera a que llegue. Las teclas pulsadas en ese intervalo se pierden, pero nunca cambian otro nodo.
-- **Regla:** todo lo que se edita a partir de una respuesta del worker comprueba que la respuesta corresponde a lo que el usuario tiene seleccionado ahora. En las pruebas de interfaz, espera a que el campo tenga el foco y el valor esperado antes de escribir.
+## E-010 · Renaming right after switching nodes renamed the previous node, 2026-12-20
+- **What happened:** in the UI test, click on `playTimeSeconds` + F2 + typing renamed `settingsJson`, the node selected before. It happened in 3 of 4 runs after closing the embedded JSON dialog.
+- **Cause:** the detail panel asks the worker for the new node asynchronously; until it arrives it keeps showing the previous one, and F2, focus and "Apply" acted on that one.
+- **Fix:** `DetailPanel` is only editable when the loaded detail is the selected node's (`fresh`). An F2 or Enter requested earlier waits for it. Keys pressed in that gap are lost, but they never change another node.
+- **Rule:** anything edited from a worker response checks that the response matches what the user has selected now. In UI tests, wait for the field to have focus and the expected value before typing.
 
-## E-011 · Los saves cifrados pequeños en Base64 no se reconocían — 2026-12-20
-- **Qué pasó:** `Convert.ToBase64String(IV + AES(json))` de ~100 bytes se detectaba como "texto", no como cifrado, y la clave no encontraba nada.
-- **Causa:** `detect()` solo quita el Base64 si lo de dentro es reconocible, y la entropía de menos de 64 bytes no llega al umbral de "cifrado".
-- **Arreglo:** `unlockDetection()` prueba también los bytes del Base64 decodificado. La vista Hex ofrece la clave en archivos `encrypted`, `binary` y `text`.
-- **Regla:** las heurísticas de tamaño (entropía, proporciones) fallan en archivos pequeños: prueba siempre un caso de pocos bytes.
+## E-011 · Small Base64 encrypted saves were not recognized, 2026-12-20
+- **What happened:** `Convert.ToBase64String(IV + AES(json))` of ~100 bytes was detected as "text", not encrypted, and the key found nothing.
+- **Cause:** `detect()` only strips Base64 if what is inside is recognizable, and the entropy of under 64 bytes does not reach the "encrypted" threshold.
+- **Fix:** `unlockDetection()` also tries the decoded Base64 bytes. The Hex view offers the key on `encrypted`, `binary` and `text` files.
+- **Rule:** size heuristics (entropy, ratios) fail on small files: always test a case of a few bytes.
 
-## E-012 · El filtro rápido de `unlock.ts` habría descartado saves binarios cifrados — 2026-12-21
-- **Qué pasó:** al añadir MessagePack y plist, un MessagePack cifrado con AES-CBC no se habría abierto con la clave correcta.
-- **Causa:** `plausibleHead()` descarta en dos bloques los esquemas cuyo principio no parece un formato conocido, y solo conocía texto, gzip, zlib y BinaryFormatter. El primer byte de un MessagePack (`0x80`–`0x9f`) parece ruido.
-- **Arreglo:** `plausibleHead()` acepta también `bplist` y los primeros bytes de mapa/array de MessagePack; `crypto.test.ts` abre un MessagePack y un BinaryFormatter cifrados.
-- **Regla:** cada formato nuevo que `detect()` reconoce se añade también a `plausibleHead()` y se prueba cifrado.
+## E-012 · The `unlock.ts` quick filter would have rejected encrypted binary saves, 2026-12-21
+- **What happened:** when MessagePack and plist were added, a MessagePack encrypted with AES-CBC would not have opened with the right key.
+- **Cause:** `plausibleHead()` rejects, within two blocks, the schemes whose start does not look like a known format, and it only knew text, gzip, zlib and BinaryFormatter. The first byte of a MessagePack (`0x80`–`0x9f`) looks like noise.
+- **Fix:** `plausibleHead()` also accepts `bplist` and the first bytes of a MessagePack map/array; `crypto.test.ts` opens an encrypted MessagePack and an encrypted BinaryFormatter.
+- **Rule:** every new format `detect()` recognizes is also added to `plausibleHead()` and tested encrypted.
 
-## E-013 · `useStoredState` perdía el valor si el componente se desmontaba justo después — 2026-12-21
-- **Qué pasó:** al leer un archivo con esquema, el esquema no quedaba recordado: `SchemaPanel` guardaba y, en la misma acción, la app cambiaba a la vista de árbol y desmontaba el panel.
-- **Causa:** el hook escribía en `localStorage` en un `useEffect`, que no llega a ejecutarse si el componente se desmonta en ese mismo render. Pasar la escritura al *updater* de `setState` tampoco sirve: React no lo ejecuta si el componente ya no se va a renderizar.
-- **Arreglo:** `useStoredState` calcula el valor nuevo con un `ref` y lo escribe en el momento de llamar al setter.
-- **Regla:** lo que tiene que persistir no puede depender de un efecto ni de un render posterior del componente que lo pide.
+## E-013 · `useStoredState` lost the value if the component unmounted right after, 2026-12-21
+- **What happened:** when reading a file with a schema, the schema was not remembered: `SchemaPanel` saved it and, in the same action, the app switched to the tree view and unmounted the panel.
+- **Cause:** the hook wrote to `localStorage` in a `useEffect`, which never runs if the component unmounts in that same render. Moving the write into the `setState` *updater* does not work either: React does not run it if the component will not render again.
+- **Fix:** `useStoredState` computes the new value with a `ref` and writes it at the moment the setter is called.
+- **Rule:** whatever must persist cannot depend on an effect or on a later render of the component that asks for it.
 
-## E-014 · Con más candidatos, claves erróneas se aceptaban como "texto" — 2026-12-21
-- **Qué pasó:** al añadir TripleDES, Rijndael-256, MD5 y la búsqueda sin HMAC, una clave equivocada abría a veces el archivo como texto basura, y una búsqueda fallida en 1 MB tardaba 25 s.
-- **Causa:** `accept()` daba por bueno cualquier resultado que `detect()` llamara "texto" (bytes sin controles), y con cientos de candidatos alguno lo cumple por azar. Además, el filtro de dos bloques dejaba pasar ~4 % de candidatos que luego se descifraban enteros.
-- **Arreglo:** "texto" solo vale si es UTF-8 estricto; tras quitar un HMAC solo se acepta con firma verificada o JSON; filtros de prefijo y de relleno (ADR-030). `crypto.test.ts` comprueba que la clave errónea se rechaza.
-- **Regla:** cada vez que crece el número de candidatos, vuelve a medir los falsos positivos y el tiempo con una clave errónea.
+## E-014 · With more candidates, wrong keys were accepted as "text", 2026-12-21
+- **What happened:** after adding TripleDES, Rijndael-256, MD5 and the HMAC-stripped search, a wrong key sometimes opened the file as garbage text, and a failed search on 1 MB took 25 s.
+- **Cause:** `accept()` took any result that `detect()` called "text" (bytes without control characters), and with hundreds of candidates one meets that by chance. Also, the two-block filter let ~4% of candidates through, which were then fully decrypted.
+- **Fix:** "text" only counts if it is strict UTF-8; after stripping an HMAC, a result is only accepted with a verified signature or JSON; prefix and padding filters (ADR-030). `crypto.test.ts` checks that a wrong key is rejected.
+- **Rule:** every time the number of candidates grows, measure false positives and wrong-key time again.
 
-## E-015 · Un MessagePack cifrado corto dejó de abrirse con el filtro de prefijo — 2026-12-21
-- **Qué pasó:** `save.msgpack` cifrado con AES-CBC (187 bytes) no se encontraba con la clave correcta.
-- **Causa:** el prefijo de 2 KB cubría el archivo entero, relleno PKCS#7 incluido, y `msgpackPrefixOk` rechaza bytes después del documento.
-- **Arreglo:** si el prefijo es todo el cuerpo, se le quita el relleno (PKCS#7 o ceros) antes de comprobarlo.
-- **Regla:** un filtro sobre "los primeros N bytes" debe probarse con archivos más cortos que N (ver E-011).
+## E-015 · A short encrypted MessagePack stopped opening with the prefix filter, 2026-12-21
+- **What happened:** `save.msgpack` encrypted with AES-CBC (187 bytes) was not found with the right key.
+- **Cause:** the 2 KB prefix covered the whole file, PKCS#7 padding included, and `msgpackPrefixOk` rejects bytes after the document.
+- **Fix:** if the prefix is the whole body, its padding (PKCS#7 or zeros) is removed before checking.
+- **Rule:** a filter on "the first N bytes" must be tested with files shorter than N (see E-011).
 
-## E-016 · Con todos los cifrados, una clave errónea "abría" archivos pequeños — 2026-12-21
-- **Qué pasó:** en una prueba con 300 archivos aleatorios de 32 a 680 bytes, 12 se abrían con una clave inventada: como texto de 4 bytes, como JSON que empezaba por un dígito o como un MessagePack `[127, 6, 85]`.
-- **Causa:** miles de esquemas por archivo; los archivos cortos (y el resto tras quitar un supuesto HMAC) dejan pocas comprobaciones, y `detect()` llama JSON a cualquier cosa que empiece por un dígito. Los MessagePack aleatorios pasaban con un bin cuya longitud caía justo en el final.
-- **Arreglo:** `convincing()` (ADR-034) y el recuento de bytes de bin en `msgpackScan`.
-- **Regla:** al añadir esquemas a la búsqueda, pasa la prueba de archivos aleatorios con clave errónea (cientos, tamaños pequeños), no solo un caso.
+## E-016 · With every cipher, a wrong key "opened" small files, 2026-12-21
+- **What happened:** in a test with 300 random files of 32 to 680 bytes, 12 opened with a made-up key: as 4-byte text, as JSON starting with a digit, or as a MessagePack `[127, 6, 85]`.
+- **Cause:** thousands of schemes per file; short files (and what remains after stripping a supposed HMAC) leave few checks, and `detect()` calls anything that starts with a digit JSON. Random MessagePacks got through with a bin whose length landed exactly at the end.
+- **Fix:** `convincing()` (ADR-034) and the bin byte count in `msgpackScan`.
+- **Rule:** when adding schemes to the search, run the random-files test with a wrong key (hundreds, small sizes), not just one case.
 
-## E-017 · El filtro de MessagePack dejaba pasar ruido con un bin largo, y cada paso costaba un descifrado entero — 2026-12-21
-- **Qué pasó:** con CFB-8 una clave errónea en 210 KB tardaba 2 s por modo (65 s en total en 640 KB).
-- **Causa:** `msgpackPrefixOk` daba por buena una cabecera bin16/bin32 que se salía de los 2 KB mirados; el 2 % de los candidatos llegaba a descifrar el archivo entero, y en CFB-8 eso es un cifrado de bloque por byte. Además, AES cifraba con `xtime` calculado en cada paso (los modos de flujo usan el cifrado, no el descifrado).
-- **Arreglo:** el valor largo debe caber en el archivo y la comprobación continúa tras él con `modeDecryptAt`; tablas para `MixColumns` y `ShiftRows` junto con `SubBytes`.
-- **Regla:** mide la clave errónea por modo (`algo`/`mode` en `UnlockInput`): un filtro que deja pasar poco puede seguir costando mucho si lo que viene detrás es caro.
+## E-017 · The MessagePack filter let noise through with a long bin, and each step cost a full decryption, 2026-12-21
+- **What happened:** with CFB-8, a wrong key on 210 KB took 2 s per mode (65 s in total on 640 KB).
+- **Cause:** `msgpackPrefixOk` accepted a bin16/bin32 header that ran past the 2 KB checked; 2% of candidates went on to decrypt the whole file, and in CFB-8 that is one block encryption per byte. Also, AES encryption computed `xtime` at every step (stream modes use encryption, not decryption).
+- **Fix:** the long value must fit in the file and the check continues after it with `modeDecryptAt`; tables for `MixColumns` and `ShiftRows` together with `SubBytes`.
+- **Rule:** measure the wrong key per mode (`algo`/`mode` in `UnlockInput`): a filter that lets little through can still cost a lot if what comes after it is expensive.
 
-## E-018 · Las pruebas con vectores de .NET fallaban solo en el CI de Windows — 2026-12-21
-- **Qué pasó:** `ciphers.test.ts` pasaba en Linux y fallaba en GitHub Actions ("plaintext is the original save").
-- **Causa:** los vectores se generaron con `save.json` en LF, y el checkout de Windows lo convierte a CRLF (`core.autocrlf`).
-- **Arreglo:** la prueba normaliza a LF el archivo antes de compararlo.
-- **Regla:** una prueba que compara bytes con un fixture de texto debe normalizar los saltos de línea (o usar un fixture binario).
+## E-018 · The tests with .NET vectors failed only on Windows CI, 2026-12-21
+- **What happened:** `ciphers.test.ts` passed on Linux and failed on GitHub Actions ("plaintext is the original save").
+- **Cause:** the vectors were generated with `save.json` in LF, and the Windows checkout converts it to CRLF (`core.autocrlf`).
+- **Fix:** the test normalizes the file to LF before comparing.
+- **Rule:** a test that compares bytes against a text fixture must normalize line endings (or use a binary fixture).

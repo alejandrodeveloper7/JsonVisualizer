@@ -59,7 +59,7 @@ export function SchemaPanel({ name, autoRun, onRead }: { name: string; autoRun: 
   );
 }
 
-/** "Línea 3: tipo desconocido Itme" / "items[2].name: el archivo se acaba en el byte 120" */
+/** "Line 3: unknown type Itme" / "items[2].name: the file ends at byte 120" */
 function describeFail(f: SchemaFail, t: (k: string, v?: Record<string, string | number>) => string): string {
   const msg = t(f.code, { x: f.extra, o: `${f.offset} (0x${f.offset.toString(16)})` }); // the hex view shows offsets in hex
   if (f.line) return t('schema_at_line', { l: f.line }) + msg;

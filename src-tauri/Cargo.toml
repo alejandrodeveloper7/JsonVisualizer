@@ -1,7 +1,7 @@
 [package]
 name = "json-visualizer"
-version = "0.7.0"
-description = "Visor y editor de JSON y partidas guardadas"
+version = "0.7.1"
+description = "JSON and save file viewer and editor"
 edition = "2021"
 authors = ["alejandrodeveloper7"]
 repository = "https://github.com/alejandrodeveloper7/JsonVisualizer"
