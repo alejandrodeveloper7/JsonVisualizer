@@ -7,11 +7,12 @@ import { readJson, writeJson, JVal } from './jval';
 import { decodeMsgpack, encodeMsgpack } from './msgpack';
 import { decodeBplist, encodeBplist } from './bplist';
 import { decodeNrbf } from './nrbf';
+import { Schema, decodeWithSchema, encodeWithSchema } from './schema';
 
-export type CodecType = 'msgpack' | 'bplist' | 'nrbf';
+export type CodecType = 'msgpack' | 'bplist' | 'nrbf' | 'schema';
 
-/** What a codec layer needs to write the file back. `readOnly` codecs cannot be saved. */
-export interface CodecParams { type: CodecType; f32: boolean; readOnly: boolean; }
+/** What a codec layer needs to write the file back. `readOnly` codecs cannot be saved; `schema` is the user's BinaryWriter schema. */
+export interface CodecParams { type: CodecType; f32: boolean; readOnly: boolean; schema?: Schema; }
 
 const enc = new TextEncoder();
 
@@ -29,9 +30,15 @@ export function decodeCodec(kind: PayloadKind, b: Uint8Array): { params: CodecPa
   }
 }
 
+/** JSON text of a BinaryWriter payload read with the user's schema. Throws SchemaError (with the field and offset). */
+export function decodeSchemaCodec(schema: Schema, b: Uint8Array): { params: CodecParams; json: Uint8Array } {
+  return { params: { type: 'schema', f32: false, readOnly: false, schema }, json: enc.encode(writeJson(decodeWithSchema(schema, b))) };
+}
+
 /** Binary bytes of the edited JSON text. Throws `err_codec_*` messages the UI translates. */
 export function encodeCodec(p: CodecParams, json: Uint8Array): Uint8Array {
   if (p.readOnly) throw new Error('err_codec_readonly');
   const v = readJson(json);
+  if (p.type === 'schema') return encodeWithSchema(p.schema!, v);
   return p.type === 'msgpack' ? encodeMsgpack(v, p) : encodeBplist(v, p);
 }

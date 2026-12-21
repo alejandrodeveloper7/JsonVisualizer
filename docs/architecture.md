@@ -57,6 +57,13 @@
 4. Valores sin equivalente JSON van como objetos marcados: `{"$binary"}`, `{"$ext", "$data"}`, `{"$map"}`, `{"$date"}`, `{"$uid"}`, `{"$set"}` (ADR-022).
 5. Al guardar, `reapply()` llama a `encodeCodec()`: `readJson()` reparsea el texto editado y el códec escribe el binario. BinaryFormatter es de solo lectura (`DocInfo.readOnly`): la UI cambia Guardar por Exportar JSON (`core.output(true)`).
 
+## Flujo: leer un BinaryWriter con esquema
+
+1. Un archivo sin formato reconocido (`binary`, `encrypted`…) abre la vista Hex con `SchemaPanel` (y `UnlockPanel` si puede estar cifrado).
+2. `core.readSchema(texto)` → el worker hace `parseSchema()` y `decodeSchemaCodec()` sobre el payload que guardó en `open()` (ya sin gzip/Base64). Si no encaja, devuelve `SchemaFail` con línea del esquema o ruta del campo y byte; la UI lo muestra bajo el formulario.
+3. Si encaja, la detección queda `capas externas + { type: 'schema', codec: { schema } }` y se abre como JSON. El esquema se guarda en `jv.schemas[nombre]` y se aplica solo la próxima vez que se abra ese archivo.
+4. Al guardar, `encodeWithSchema()` escribe los campos en orden; los campos que son longitud de un array se reescriben con la longitud real. "Cambiar esquema" (`core.reopen()`) vuelve a la vista Hex sin reaplicar el esquema recordado.
+
 ## Modelo de nodos (parser.ts)
 
 Árbol **en preorden** sobre arrays tipados, sin objetos por nodo:
@@ -100,4 +107,4 @@ Así un archivo de cientos de MB ocupa unas pocas veces su tamaño y se recorre 
 
 - **Fase 2 (cifrado):** nuevo `LayerType` (`aes`) en `detect.ts` + su inverso en `reapply()`. La clave la pide la UI y viaja por `rpc`.
 - **Fase 3 (binario autodescriptivo):** hecho como capa de códec que produce texto JSON (ADR-021), no como un `Parsed` propio.
-- **Fase 3b (BinaryWriter con esquema):** un códec más cuyo `decode` recibe el esquema que escribe el usuario; la UI le pide el esquema como `UnlockPanel` pide la clave.
+- **Fase 3b (BinaryWriter con esquema):** hecho como códec `schema` (ADR-024). Tipos nuevos en el esquema: un caso en `prim()` de lectura y escritura de `schema.ts` y su alias en `ALIASES`.
