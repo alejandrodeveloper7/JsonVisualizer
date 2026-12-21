@@ -43,7 +43,7 @@ export const core = {
   apply: (op: EditOp) => call<{ ok: boolean; error?: string; select?: number; info: DocInfo }>('apply', op),
   undo: () => call<DocInfo>('undo'),
   redo: () => call<DocInfo>('redo'),
-  output: () => call<Uint8Array>('output'),
+  output: (plain = false) => call<Uint8Array>('output', plain),
   markSaved: () => call<DocInfo>('markSaved'),
   formatText: (text: string, pretty: boolean) => call<{ ok: boolean; text?: string; error?: { code: string; line: number; col: number; extra?: string } }>('formatText', text, pretty),
   parent: (id: number) => call<number>('parent', id),

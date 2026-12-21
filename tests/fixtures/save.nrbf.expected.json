@@ -1,0 +1,70 @@
+{
+  "$type": "SaveData, gen",
+  "playerName": "Aria",
+  "level": 12,
+  "hp": 87.5,
+  "speed": 0.1,
+  "money": 1234.56,
+  "alive": true,
+  "bigNumber": 9007199254740993,
+  "position": [
+    1.5,
+    -2.25,
+    0.0
+  ],
+  "inventory": {
+    "$type": "System.Collections.Generic.List`1[[Item, gen]]",
+    "$values": [
+      {
+        "$id": "7",
+        "$type": "Item, gen",
+        "id": 1,
+        "name": "sword",
+        "qty": 1
+      },
+      {
+        "$type": "Item, gen",
+        "id": 2,
+        "name": "potion",
+        "qty": 5
+      }
+    ]
+  },
+  "stats": {
+    "$type": "System.Collections.Generic.Dictionary`2[[System.String, mscorlib],[System.Int32, mscorlib]]",
+    "str": 10,
+    "dex": 14
+  },
+  "saved": "2024-05-01T10:30:00.1234567Z",
+  "equipped": {
+    "$ref": "7"
+  },
+  "thumb": {
+    "$binary": "AAEC/w=="
+  },
+  "diff": {
+    "$type": "Difficulty, gen",
+    "value__": 2
+  },
+  "grid": [
+    [
+      1,
+      2,
+      3
+    ],
+    [
+      4,
+      5,
+      6
+    ]
+  ],
+  "nullStr": null,
+  "mixed": [
+    1,
+    "two",
+    null,
+    null,
+    3.5
+  ],
+  "Title": "Héroe"
+}

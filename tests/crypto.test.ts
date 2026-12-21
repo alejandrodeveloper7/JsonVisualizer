@@ -6,6 +6,7 @@ import { aesKey, aesEncryptBlocks, aesDecryptBlocks, pkcs7Pad, pkcs7Unpad } from
 import { detect } from '../src/core/detect';
 import { unlockDetection, bytesForms } from '../src/core/unlock';
 import { Doc } from '../src/core/doc';
+import { readFileSync } from 'node:fs';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const SAVE = '{\n  "version": 3,\n  "player": { "name": "Aria", "gold": 120 }\n}\n';
@@ -118,5 +119,15 @@ async function editGold(d: Doc) {
     const file = u8(Buffer.concat([iv, cbc(key, iv, Buffer.from(SAVE))]));
     eq(await open(file, 'WrongKey12345678'), null, 'wrong key is rejected');
   }
+  // binary formats inside the encryption: MessagePack and BinaryFormatter
+  for (const f of ['save.msgpack', 'save.nrbf']) {
+    const plain = readFileSync('tests/fixtures/' + f);
+    const key = Buffer.from('MySecretKey12345'), iv = randomBytes(16);
+    const file = u8(Buffer.from(Buffer.concat([iv, cbc(key, iv, plain)]).toString('base64')));
+    const r = await open(file, 'MySecretKey12345');
+    eq(r?.d.info().layers, ['base64', 'aes-cbc', f.endsWith('msgpack') ? 'msgpack' : 'nrbf'], f + ' inside AES-CBC + Base64 opens as a tree');
+    if (f.endsWith('msgpack')) eq(Buffer.from(await r!.d.output()).equals(Buffer.from(file)), true, f + ': unedited save re-encrypts to the same bytes');
+  }
+
   done();
 })();

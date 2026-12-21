@@ -57,3 +57,9 @@ Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes 
 - **Causa:** `detect()` solo quita el Base64 si lo de dentro es reconocible, y la entropía de menos de 64 bytes no llega al umbral de "cifrado".
 - **Arreglo:** `unlockDetection()` prueba también los bytes del Base64 decodificado. La vista Hex ofrece la clave en archivos `encrypted`, `binary` y `text`.
 - **Regla:** las heurísticas de tamaño (entropía, proporciones) fallan en archivos pequeños: prueba siempre un caso de pocos bytes.
+
+## E-012 · El filtro rápido de `unlock.ts` habría descartado saves binarios cifrados — 2026-12-21
+- **Qué pasó:** al añadir MessagePack y plist, un MessagePack cifrado con AES-CBC no se habría abierto con la clave correcta.
+- **Causa:** `plausibleHead()` descarta en dos bloques los esquemas cuyo principio no parece un formato conocido, y solo conocía texto, gzip, zlib y BinaryFormatter. El primer byte de un MessagePack (`0x80`–`0x9f`) parece ruido.
+- **Arreglo:** `plausibleHead()` acepta también `bplist` y los primeros bytes de mapa/array de MessagePack; `crypto.test.ts` abre un MessagePack y un BinaryFormatter cifrados.
+- **Regla:** cada formato nuevo que `detect()` reconoce se añade también a `plausibleHead()` y se prueba cifrado.

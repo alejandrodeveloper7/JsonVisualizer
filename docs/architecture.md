@@ -12,7 +12,7 @@
 │        │                          startup_file           │
 │        └── lib/rpc.ts ──postMessage──► Web Worker        │
 │                                   core/worker.ts         │
-│                                   core/detect.ts         │
+│                                   core/detect.ts, codec  │
 │                                   core/parser.ts         │
 │                                   core/doc.ts            │
 └──────────────────────────────────────────────────────────┘
@@ -49,6 +49,14 @@
 4. La detección resultante es `capas externas + { type: 'aes-cbc', cipher } + capas internas`, y se abre como cualquier JSON.
 5. Al guardar, `reapply()` llama a `encryptWith()` para esa capa. La clave vive solo en el worker (en el `Layer`); `DocInfo.cipher` lleva el esquema sin la clave.
 
+## Flujo: abrir un binario autodescriptivo (MessagePack, plist, BinaryFormatter)
+
+1. `classify()` reconoce el formato por su cabecera (`bplist00`, cabecera NRBF) o su primer byte (mapa/array MessagePack).
+2. `decodeCodec()` lo convierte en un `JVal` y lo escribe como JSON con sangría de 2 espacios. Si falla (archivo dañado, registro no soportado), devuelve null y el archivo se queda en la vista Hex como antes.
+3. La detección queda `capas externas + { type: 'msgpack' | 'bplist' | 'nrbf', codec }` con `kind: 'json'`: `Doc`, vistas, búsqueda, edición y deshacer funcionan igual que con un JSON.
+4. Valores sin equivalente JSON van como objetos marcados: `{"$binary"}`, `{"$ext", "$data"}`, `{"$map"}`, `{"$date"}`, `{"$uid"}`, `{"$set"}` (ADR-022).
+5. Al guardar, `reapply()` llama a `encodeCodec()`: `readJson()` reparsea el texto editado y el códec escribe el binario. BinaryFormatter es de solo lectura (`DocInfo.readOnly`): la UI cambia Guardar por Exportar JSON (`core.output(true)`).
+
 ## Modelo de nodos (parser.ts)
 
 Árbol **en preorden** sobre arrays tipados, sin objetos por nodo:
@@ -70,7 +78,7 @@ Así un archivo de cientos de MB ocupa unas pocas veces su tamaño y se recorre 
 
 ## Flujo: guardar
 
-1. `core.output()` → `reapply(layers, bytes)` vuelve a aplicar las capas en orden inverso (p. ej. JSON → gzip → Base64).
+1. `core.output()` → `reapply(layers, bytes)` vuelve a aplicar las capas en orden inverso (p. ej. JSON → MessagePack → gzip → Base64). `core.output(true)` devuelve solo el JSON (exportar).
 2. `host.saveToPath(path, bytes, backup)` → Rust `write_file`: copia `.bak` la primera vez por sesión, escribe en `.<nombre>.jv-tmp` y renombra encima (atómico). Si el rename falla, escribe directamente.
 
 ## Composición de la interfaz
@@ -91,4 +99,5 @@ Así un archivo de cientos de MB ocupa unas pocas veces su tamaño y se recorre 
 ## Puntos de extensión previstos
 
 - **Fase 2 (cifrado):** nuevo `LayerType` (`aes`) en `detect.ts` + su inverso en `reapply()`. La clave la pide la UI y viaja por `rpc`.
-- **Fase 3 (binario):** nuevos `PayloadKind` con un lector que produzca la misma estructura `Parsed`, para reutilizar `Doc` y todas las vistas.
+- **Fase 3 (binario autodescriptivo):** hecho como capa de códec que produce texto JSON (ADR-021), no como un `Parsed` propio.
+- **Fase 3b (BinaryWriter con esquema):** un códec más cuyo `decode` recibe el esquema que escribe el usuario; la UI le pide el esquema como `UnlockPanel` pide la clave.
