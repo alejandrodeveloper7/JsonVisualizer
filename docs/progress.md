@@ -4,7 +4,7 @@ _Última actualización: 2026-12-21_
 
 ## Estado
 
-**Fase 3a (binarios autodescriptivos): v0.3.0 hecha.** MessagePack y plist binario se abren como árbol, se editan y se guardan en su formato; BinaryFormatter se lee sin ejecutar nada y se exporta a JSON. **Fase 2 (saves cifrados): v0.2.0.** Con la clave del juego abre saves en AES-CBC, ECB, GCM o XOR, y busca solo el esquema. Al guardar vuelve a cifrar igual. Fase 1 (visor y editor) terminada en v0.1.x y probada en Windows.
+**Fase 3b (BinaryWriter con esquema): v0.4.0 hecha.** El usuario escribe los campos y la app lee, edita y guarda el binario igual byte a byte. **Fase 3a (binarios autodescriptivos): v0.3.0.** MessagePack y plist binario se abren como árbol, se editan y se guardan en su formato; BinaryFormatter se lee sin ejecutar nada y se exporta a JSON. **Fase 2 (saves cifrados): v0.2.0.** Con la clave del juego abre saves en AES-CBC, ECB, GCM o XOR, y busca solo el esquema. Al guardar vuelve a cifrar igual. Fase 1 (visor y editor) terminada en v0.1.x y probada en Windows.
 
 Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en `main` publica su zip portable en Releases (ADR-016).
 
@@ -25,7 +25,14 @@ Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en 
 1. ~~Confirmar que el `.exe` arranca en Windows~~ (hecho, 2026-12-20).
 2. ~~Fase 2: saves cifrados~~ (hecho en v0.2.0, 2026-12-20). Pendiente de probar con saves reales.
 3. ~~Fase 3a: lectura segura de BinaryFormatter, MessagePack y plist como árbol~~ (hecho en v0.3.0, 2026-12-21). Pendiente de probar con saves reales.
-4. Fase 3b: binario con esquema (BinaryWriter): el usuario describe el orden de campos (int, float, string…) y la app lo lee y escribe. Encaja como un códec más (ver `architecture.md`, puntos de extensión).
+4. ~~Fase 3b: binario con esquema (BinaryWriter)~~ (hecho en v0.4.0, 2026-12-21).
+5. Siguientes candidatos: cifrado de Easy Save 3, MessagePack con LZ4 (MessagePack-CSharp), más cifrados (TripleDES, Rijndael-256, MD5, HMAC). Posibles mejoras del esquema: condicionales por versión, big endian, enums con nombre.
+
+## Fase 3b: lo que hay
+
+- `core/schema.ts` (lenguaje, lectura, escritura), códec `schema` en `codec.ts`, `readSchema`/`reopen` en el worker, `SchemaPanel` en la vista Hex, botón "Cambiar esquema" en la barra de formato.
+- Errores que guían: línea del esquema si no se entiende; campo y byte (decimal y hex) si los datos no encajan; bytes sobrantes al final.
+- El esquema se recuerda por nombre de archivo (ADR-025). Funciona dentro de gzip/zlib/Base64; no dentro de un cifrado (la búsqueda de clave necesita reconocer el contenido).
 
 ## Fase 3a: lo que hay
 

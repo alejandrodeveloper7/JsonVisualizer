@@ -112,3 +112,14 @@ Formato: contexto → decisión → motivo → consecuencias. Las decisiones no 
 - **Decisión:** `nrbf.ts` analiza los registros MS-NRBF sin cargar tipos ni ejecutar nada, con límites de profundidad, de elementos (16 M) y de bytes en cada lectura. La salida imita Newtonsoft (`$id`, `$type` sin versión ni clave pública, `$ref` para objetos compartidos o ciclos; `List<T>` como `$values`, `Dictionary<string,T>` como objeto; campos `<X>k__BackingField` como `X`; `byte[]` como `$binary`; `DateTime` en ISO con 7 decimales; `TimeSpan` como .NET lo imprime).
 - **Motivo:** volver a escribir NRBF exige reconstruir metadatos de clases y bibliotecas que la vista JSON simplifica (listas, diccionarios, nombres); hacerlo mal rompería el save del juego. Leerlo ya resuelve el caso de uso principal (depurar qué guardó el juego).
 - **Consecuencias:** `Doc.readOnly()` bloquea toda edición (también `replaceText`); la barra cambia Guardar por "Exportar JSON". Los registros de llamadas remotas (21/22) no se soportan y el archivo se queda en Hex. Los `.nrbf` de prueba se generan con .NET 8 (`tests/nrbf-gen/`), no a mano, para probar contra el formato real.
+
+## ADR-024 · Fase 3b: esquema de texto propio para BinaryWriter (2026-12-21)
+- **Alternativas:** pegar la clase C# y deducir el orden (los `Write` no siguen el orden de los campos, y la clase no dice los prefijos de longitud); un editor visual de campos; Kaitai Struct (dependencia grande y otro lenguaje que aprender).
+- **Decisión:** un campo por línea (`nombre: tipo`), tipos con nombres cortos o de C#, arrays `[N]`, `[]` (int32 delante, lo que hace `writer.Write(list.Count)`), `[ushort]`/`[byte]`/`[7bit]`, `[campo]` y `[*]` hasta el final, y `struct X { … }`. Little endian y strings/char como `BinaryWriter` (longitud 7-bit + UTF-8).
+- **Motivo:** se escribe en segundos mirando el código de guardado del juego, y los errores pueden decir dónde deja de encajar (campo y byte), que es lo que se necesita para ir ajustándolo. `rest: byte[*]` permite descubrir el formato por partes.
+- **Consecuencias:** sin condicionales ni versiones (`if version > 2`); si hacen falta, se añadirán al lenguaje. Al guardar, las longitudes se recalculan, así que añadir o quitar elementos de un array funciona sin tocar el contador.
+
+## ADR-025 · El esquema se recuerda por nombre de archivo (2026-12-21)
+- **Decisión:** el último esquema que funcionó se guarda en `localStorage` (`jv.schemas`, por nombre de archivo) y se aplica solo al volver a abrir un archivo con ese nombre. Si deja de encajar, se ve el error y el formulario con el esquema.
+- **Motivo:** los saves de un juego suelen llamarse igual (`slot1.dat`, `save.bin`) y el esquema describe el formato, no contiene nada secreto (a diferencia de la clave, ADR-020).
+- **Alternativas:** archivo `.schema` junto al save (ensucia la carpeta del juego); no recordar (hay que pegarlo cada vez).

@@ -75,6 +75,9 @@ export interface DocInfo {
 
 export interface CipherInfo { mode: CipherMode; keyForm: string; ivSource: IvSource; padding: Padding; }
 
+/** Why a BinaryWriter schema did not fit: i18n `code`, schema `line`, data `path` and byte `offset`. */
+export interface SchemaFail { code: string; line: number; path: string; offset: number; extra: string; }
+
 /** What the user types to open an encrypted save. Only `key` is required. */
 export interface UnlockInput {
   key: string;
