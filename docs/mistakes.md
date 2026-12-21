@@ -69,3 +69,15 @@ Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes 
 - **Causa:** el hook escribía en `localStorage` en un `useEffect`, que no llega a ejecutarse si el componente se desmonta en ese mismo render. Pasar la escritura al *updater* de `setState` tampoco sirve: React no lo ejecuta si el componente ya no se va a renderizar.
 - **Arreglo:** `useStoredState` calcula el valor nuevo con un `ref` y lo escribe en el momento de llamar al setter.
 - **Regla:** lo que tiene que persistir no puede depender de un efecto ni de un render posterior del componente que lo pide.
+
+## E-014 · Con más candidatos, claves erróneas se aceptaban como "texto" — 2026-12-21
+- **Qué pasó:** al añadir TripleDES, Rijndael-256, MD5 y la búsqueda sin HMAC, una clave equivocada abría a veces el archivo como texto basura, y una búsqueda fallida en 1 MB tardaba 25 s.
+- **Causa:** `accept()` daba por bueno cualquier resultado que `detect()` llamara "texto" (bytes sin controles), y con cientos de candidatos alguno lo cumple por azar. Además, el filtro de dos bloques dejaba pasar ~4 % de candidatos que luego se descifraban enteros.
+- **Arreglo:** "texto" solo vale si es UTF-8 estricto; tras quitar un HMAC solo se acepta con firma verificada o JSON; filtros de prefijo y de relleno (ADR-030). `crypto.test.ts` comprueba que la clave errónea se rechaza.
+- **Regla:** cada vez que crece el número de candidatos, vuelve a medir los falsos positivos y el tiempo con una clave errónea.
+
+## E-015 · Un MessagePack cifrado corto dejó de abrirse con el filtro de prefijo — 2026-12-21
+- **Qué pasó:** `save.msgpack` cifrado con AES-CBC (187 bytes) no se encontraba con la clave correcta.
+- **Causa:** el prefijo de 2 KB cubría el archivo entero, relleno PKCS#7 incluido, y `msgpackPrefixOk` rechaza bytes después del documento.
+- **Arreglo:** si el prefijo es todo el cuerpo, se le quita el relleno (PKCS#7 o ceros) antes de comprobarlo.
+- **Regla:** un filtro sobre "los primeros N bytes" debe probarse con archivos más cortos que N (ver E-011).

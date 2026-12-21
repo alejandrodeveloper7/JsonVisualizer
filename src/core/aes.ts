@@ -1,10 +1,10 @@
-// AES block cipher (FIPS-197) with ECB and CBC modes and PKCS#7 padding.
-// Pure and synchronous: WebCrypto has no ECB and throws on bad padding, and the scheme
-// search in crypto.ts needs to try many keys on the first blocks only. GCM uses WebCrypto.
+// Rijndael block cipher: AES (FIPS-197, 16-byte block) and Rijndael with a 32-byte block
+// (RijndaelManaged with BlockSize = 256, still used by older Unity/Mono games).
+// Keys of 16, 24 or 32 bytes. Modes and padding live in block.ts; GCM uses WebCrypto.
+import type { BlockCipher } from './block';
 
 const SBOX = new Uint8Array(256);
 const INV = new Uint8Array(256);
-const RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
 
 const xtime = (a: number) => ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff;
 function mul(a: number, b: number): number {
@@ -22,17 +22,21 @@ for (let x = 0; x < 256; x++) {
   SBOX[x] = inv ^ rot(inv, 1) ^ rot(inv, 2) ^ rot(inv, 3) ^ rot(inv, 4) ^ 0x63;
 }
 for (let i = 0; i < 256; i++) INV[SBOX[i]] = i;
+// InvMixColumns multipliers as tables: decryption is the hot loop of the key search
+const M9 = new Uint8Array(256), M11 = new Uint8Array(256), M13 = new Uint8Array(256), M14 = new Uint8Array(256);
+for (let i = 0; i < 256; i++) { M9[i] = mul(i, 9); M11[i] = mul(i, 11); M13[i] = mul(i, 13); M14[i] = mul(i, 14); }
+const RCON: number[] = [];
+for (let r = 1, k = 0; k < 30; k++, r = xtime(r)) RCON.push(r);
 
-export interface AesKey { rounds: number; enc: Uint8Array; }
-
-/** Expands a 16, 24 or 32 byte key. */
-export function aesKey(key: Uint8Array): AesKey {
+/** Rijndael with `nb` columns (4 = AES, 8 = 256-bit block). */
+function rijndael(key: Uint8Array, nb: 4 | 8): BlockCipher {
   const nk = key.length / 4;
-  if (![4, 6, 8].includes(nk)) throw new Error('AES key must be 16, 24 or 32 bytes');
-  const rounds = nk + 6;
-  const w = new Uint8Array(16 * (rounds + 1));
+  if (![4, 6, 8].includes(nk)) throw new Error('Rijndael key must be 16, 24 or 32 bytes');
+  const rounds = Math.max(nk, nb) + 6;
+  const bs = 4 * nb;
+  const w = new Uint8Array(bs * (rounds + 1));
   w.set(key);
-  for (let i = nk; i < 4 * (rounds + 1); i++) {
+  for (let i = nk; i < nb * (rounds + 1); i++) {
     let t0 = w[4 * i - 4], t1 = w[4 * i - 3], t2 = w[4 * i - 2], t3 = w[4 * i - 1];
     if (i % nk === 0) {
       const tmp = t0;
@@ -43,90 +47,54 @@ export function aesKey(key: Uint8Array): AesKey {
     const j = 4 * (i - nk);
     w[4 * i] = w[j] ^ t0; w[4 * i + 1] = w[j + 1] ^ t1; w[4 * i + 2] = w[j + 2] ^ t2; w[4 * i + 3] = w[j + 3] ^ t3;
   }
-  return { rounds, enc: w };
-}
-
-function addRound(s: Uint8Array, w: Uint8Array, r: number) { for (let i = 0; i < 16; i++) s[i] ^= w[16 * r + i]; }
-
-function encryptBlock(k: AesKey, s: Uint8Array) {
-  addRound(s, k.enc, 0);
-  for (let r = 1; r <= k.rounds; r++) {
-    for (let i = 0; i < 16; i++) s[i] = SBOX[s[i]];
-    // shift rows (column-major state)
-    let t = s[1]; s[1] = s[5]; s[5] = s[9]; s[9] = s[13]; s[13] = t;
-    t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
-    t = s[15]; s[15] = s[11]; s[11] = s[7]; s[7] = s[3]; s[3] = t;
-    if (r !== k.rounds) {
-      for (let c = 0; c < 16; c += 4) {
-        const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3], x = a0 ^ a1 ^ a2 ^ a3;
-        s[c] ^= x ^ xtime(a0 ^ a1); s[c + 1] ^= x ^ xtime(a1 ^ a2); s[c + 2] ^= x ^ xtime(a2 ^ a3); s[c + 3] ^= x ^ xtime(a3 ^ a0);
-      }
+  // row r moves left by SHIFT[r] columns (column-major state: byte c*4 + r)
+  const SHIFT = nb === 8 ? [0, 1, 3, 4] : [0, 1, 2, 3];
+  const tmp = new Uint8Array(bs);
+  const shift = (s: Uint8Array, inv: boolean) => {
+    tmp.set(s);
+    for (let c = 0; c < nb; c++) for (let r = 1; r < 4; r++) {
+      const from = inv ? (c - SHIFT[r] + nb) % nb : (c + SHIFT[r]) % nb;
+      s[c * 4 + r] = tmp[from * 4 + r];
     }
-    addRound(s, k.enc, r);
-  }
-}
-
-function decryptBlock(k: AesKey, s: Uint8Array) {
-  addRound(s, k.enc, k.rounds);
-  for (let r = k.rounds - 1; r >= 0; r--) {
-    let t = s[13]; s[13] = s[9]; s[9] = s[5]; s[5] = s[1]; s[1] = t;
-    t = s[2]; s[2] = s[10]; s[10] = t; t = s[6]; s[6] = s[14]; s[14] = t;
-    t = s[3]; s[3] = s[7]; s[7] = s[11]; s[11] = s[15]; s[15] = t;
-    for (let i = 0; i < 16; i++) s[i] = INV[s[i]];
-    addRound(s, k.enc, r);
-    if (r !== 0) {
-      for (let c = 0; c < 16; c += 4) {
-        const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3];
-        s[c] = mul(a0, 14) ^ mul(a1, 11) ^ mul(a2, 13) ^ mul(a3, 9);
-        s[c + 1] = mul(a0, 9) ^ mul(a1, 14) ^ mul(a2, 11) ^ mul(a3, 13);
-        s[c + 2] = mul(a0, 13) ^ mul(a1, 9) ^ mul(a2, 14) ^ mul(a3, 11);
-        s[c + 3] = mul(a0, 11) ^ mul(a1, 13) ^ mul(a2, 9) ^ mul(a3, 14);
+  };
+  const addRound = (s: Uint8Array, r: number) => { for (let i = 0; i < bs; i++) s[i] ^= w[bs * r + i]; };
+  return {
+    size: bs,
+    encrypt(s) {
+      addRound(s, 0);
+      for (let r = 1; r <= rounds; r++) {
+        for (let i = 0; i < bs; i++) s[i] = SBOX[s[i]];
+        shift(s, false);
+        if (r !== rounds) {
+          for (let c = 0; c < bs; c += 4) {
+            const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3], x = a0 ^ a1 ^ a2 ^ a3;
+            s[c] ^= x ^ xtime(a0 ^ a1); s[c + 1] ^= x ^ xtime(a1 ^ a2); s[c + 2] ^= x ^ xtime(a2 ^ a3); s[c + 3] ^= x ^ xtime(a3 ^ a0);
+          }
+        }
+        addRound(s, r);
       }
-    }
-  }
+    },
+    decrypt(s) {
+      addRound(s, rounds);
+      for (let r = rounds - 1; r >= 0; r--) {
+        shift(s, true);
+        for (let i = 0; i < bs; i++) s[i] = INV[s[i]];
+        addRound(s, r);
+        if (r !== 0) {
+          for (let c = 0; c < bs; c += 4) {
+            const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3];
+            s[c] = M14[a0] ^ M11[a1] ^ M13[a2] ^ M9[a3];
+            s[c + 1] = M9[a0] ^ M14[a1] ^ M11[a2] ^ M13[a3];
+            s[c + 2] = M13[a0] ^ M9[a1] ^ M14[a2] ^ M11[a3];
+            s[c + 3] = M11[a0] ^ M13[a1] ^ M9[a2] ^ M14[a3];
+          }
+        }
+      }
+    },
+  };
 }
 
-export function pkcs7Pad(d: Uint8Array): Uint8Array {
-  const n = 16 - (d.length % 16);
-  const o = new Uint8Array(d.length + n);
-  o.set(d); o.fill(n, d.length);
-  return o;
-}
-
-/** Data without its PKCS#7 padding, or null when the padding is not valid. */
-export function pkcs7Unpad(d: Uint8Array): Uint8Array | null {
-  if (!d.length || d.length % 16) return null;
-  const n = d[d.length - 1];
-  if (n < 1 || n > 16) return null;
-  for (let i = d.length - n; i < d.length; i++) if (d[i] !== n) return null;
-  return d.subarray(0, d.length - n);
-}
-
-/** Raw ECB/CBC over whole blocks (no padding). `iv` null = ECB. */
-export function aesDecryptBlocks(k: AesKey, data: Uint8Array, iv: Uint8Array | null): Uint8Array {
-  const out = new Uint8Array(data.length - (data.length % 16));
-  const s = new Uint8Array(16);
-  let prev = iv;
-  for (let o = 0; o < out.length; o += 16) {
-    s.set(data.subarray(o, o + 16));
-    decryptBlock(k, s);
-    if (prev) for (let i = 0; i < 16; i++) s[i] ^= prev[i];
-    out.set(s, o);
-    if (iv) prev = data.subarray(o, o + 16);
-  }
-  return out;
-}
-
-export function aesEncryptBlocks(k: AesKey, data: Uint8Array, iv: Uint8Array | null): Uint8Array {
-  const out = new Uint8Array(data.length);
-  const s = new Uint8Array(16);
-  let prev: Uint8Array | null = iv;
-  for (let o = 0; o < data.length; o += 16) {
-    s.set(data.subarray(o, o + 16));
-    if (prev) for (let i = 0; i < 16; i++) s[i] ^= prev[i];
-    encryptBlock(k, s);
-    out.set(s, o);
-    if (iv) prev = out.subarray(o, o + 16);
-  }
-  return out;
-}
+/** AES with a 16, 24 or 32 byte key. */
+export const aes = (key: Uint8Array) => rijndael(key, 4);
+/** Rijndael with a 256-bit block (RijndaelManaged BlockSize = 256). */
+export const rijndael256 = (key: Uint8Array) => rijndael(key, 8);
