@@ -1,7 +1,7 @@
 import { eq, done } from './harness';
 import { jsonPath, csharpPath, selectTokenPath, formatPath, PATH_FORMATS } from '../src/lib/paths';
 import { toJsonLiteral, inferJsonLiteral, etypeOf, isNumberText } from '../src/lib/jsonValue';
-import { fmtBytes, baseName, ellipsis } from '../src/lib/format';
+import { fmtBytes, baseName, ellipsis, withExt } from '../src/lib/format';
 import { T_STR, T_NUM, T_TRUE, T_NULL, T_ARR, T_OBJ, isContainer } from '../src/core/parser';
 import type { PathSeg } from '../src/core/types';
 
@@ -36,6 +36,7 @@ eq([T_ARR, T_OBJ, T_STR].map(isContainer), [true, true, false], 'isContainer');
 // format
 eq([fmtBytes(512), fmtBytes(2048), fmtBytes(5 * 1024 * 1024), fmtBytes(3 * 1024 ** 3)], ['512 B', '2.0 KB', '5.0 MB', '3.00 GB'], 'fmtBytes');
 eq([baseName('C:\\a\\b.json'), baseName('/x/y.sav'), baseName('z')], ['b.json', 'y.sav', 'z'], 'baseName');
+eq([withExt('C:\\saves.v2\\slot1.dat', '.json'), withExt('save', '.json'), withExt('a.b.sav', '.json')], ['C:\\saves.v2\\slot1.json', 'save.json', 'a.b.json'], 'withExt');
 eq([ellipsis('abc', 5), ellipsis('abcdefgh', 5)], ['abc', 'abcde…'], 'ellipsis');
 
 done();

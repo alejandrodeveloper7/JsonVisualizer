@@ -90,7 +90,7 @@ export const TextView = forwardRef<TextHandle, Props>(function TextView({ info, 
             <GutterLines count={lineCount} errLine={errLine} scrollRef={ta} />
           </div>
         </div>
-        <textarea ref={ta} className="code" spellCheck={false} wrap="off" value={text}
+        <textarea ref={ta} className="code" spellCheck={false} wrap="off" value={text} readOnly={!!info.readOnly}
           onChange={(e) => setText(e.target.value)}
           onScroll={(e) => { if (gutter.current) gutter.current.scrollTop = (e.target as HTMLTextAreaElement).scrollTop; }}
           onKeyDown={(e) => {

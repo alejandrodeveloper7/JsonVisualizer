@@ -2,10 +2,15 @@
 // it reaches something it recognises. Layers are re-applied in reverse on save.
 
 import { CipherMode, CipherParams, encryptWith } from './cipher';
+import { looksLikeBase64, decodeBase64, encodeBase64 } from './base64';
+import { CodecParams, CodecType, decodeCodec, encodeCodec } from './codec';
 
-export type LayerType = 'bom' | 'utf16le' | 'utf16be' | 'gzip' | 'zlib' | 'base64' | CipherMode;
-/** `cipher` is set on encryption layers (added by unlock.ts) and never leaves the worker. */
-export interface Layer { type: LayerType; cipher?: CipherParams; }
+export type LayerType = 'bom' | 'utf16le' | 'utf16be' | 'gzip' | 'zlib' | 'base64' | CipherMode | CodecType;
+/**
+ * `cipher` is set on encryption layers (added by unlock.ts) and never leaves the worker.
+ * `codec` is set on the last layer when a binary payload (MessagePack, plist, BinaryFormatter) is shown as JSON.
+ */
+export interface Layer { type: LayerType; cipher?: CipherParams; codec?: CodecParams; }
 
 export type PayloadKind =
   | 'json'
@@ -59,40 +64,6 @@ function looksLikeJsonStart(b: Uint8Array): boolean {
   if (c === 0x2f && (b[i + 1] === 0x2f || b[i + 1] === 0x2a)) return true;
   const w = String.fromCharCode(...b.subarray(i, i + 5));
   return w.startsWith('true') || w.startsWith('false') || w.startsWith('null');
-}
-
-const B64 = new Uint8Array(256);
-for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=-_') B64[ch.charCodeAt(0)] = 1;
-
-export function looksLikeBase64(b: Uint8Array): boolean {
-  if (b.length < 8) return false;
-  let n = 0;
-  const lim = Math.min(b.length, 1 << 16);
-  for (let i = 0; i < lim; i++) {
-    const c = b[i];
-    if (c === 0x0a || c === 0x0d || c === 0x20 || c === 0x09) continue;
-    if (!B64[c]) return false;
-    n++;
-  }
-  return n >= 8;
-}
-
-export function decodeBase64(b: Uint8Array): Uint8Array | null {
-  try {
-    let s = new TextDecoder().decode(b).replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
-    while (s.length % 4) s += '=';
-    const bin = atob(s);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  } catch { return null; }
-}
-
-export function encodeBase64(b: Uint8Array): Uint8Array {
-  let s = '';
-  const CH = 0x8000;
-  for (let i = 0; i < b.length; i += CH) s += String.fromCharCode(...b.subarray(i, i + CH));
-  return new TextEncoder().encode(btoa(s));
 }
 
 function entropy(b: Uint8Array): number {
@@ -175,15 +146,19 @@ export async function detect(input: Uint8Array): Promise<Detection> {
     }
     break;
   }
-  return { layers, payload: b, kind: classify(b) };
+  const kind = classify(b);
+  const c = decodeCodec(kind, b);
+  if (c) return { layers: [...layers, { type: c.params.type, codec: c.params }], payload: c.json, kind: 'json' };
+  return { layers, payload: b, kind };
 }
 
 export async function reapply(layers: Layer[], payload: Uint8Array): Promise<Uint8Array> {
   let b = payload;
   for (let k = layers.length - 1; k >= 0; k--) {
     const t = layers[k].type;
-    const c = layers[k].cipher;
-    if (c) { b = await encryptWith(c, b); continue; }
+    const { cipher, codec } = layers[k];
+    if (codec) { b = encodeCodec(codec, b); continue; }
+    if (cipher) { b = await encryptWith(cipher, b); continue; }
     if (t === 'bom') { const o = new Uint8Array(b.length + 3); o.set([0xef, 0xbb, 0xbf]); o.set(b, 3); b = o; }
     else if (t === 'utf16le') b = encodeUtf16(b, true);
     else if (t === 'utf16be') b = encodeUtf16(b, false);
