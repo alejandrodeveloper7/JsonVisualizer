@@ -7,6 +7,7 @@ import { decodeCodec, encodeCodec } from '../src/core/codec';
 import { decodeMsgpack } from '../src/core/msgpack';
 import { decodeBplist } from '../src/core/bplist';
 import { writeJson } from '../src/core/jval';
+import { lz4Compress, lz4Decompress } from '../src/core/lz4';
 import { eq, done } from './harness';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -66,6 +67,23 @@ const idOf = (d: Doc, path: string) => {
   try { await d.output(); } catch (e) { err = String((e as Error).message); }
   eq(err.startsWith('err_codec_syntax'), true, 'syntax error blocks a binary save');
 
+  // ---- MessagePack-CSharp with LZ4 (files made by MessagePack 2.5 for .NET) ----
+  const plainLz = await open(fx('save_lz4plain.msgpack'));
+  for (const [f, mode] of [['save_lz4array.msgpack', 'array'], ['save_lz4block.msgpack', 'block']]) {
+    const bytes = fx(f);
+    d = await open(bytes);
+    eq([d.info().layers, json(d) === json(plainLz)], [['msgpack'], true], f + ': decompressed, same tree as the uncompressed file');
+    eq((await detect(bytes)).layers[0].codec?.lz4, mode, f + ': compression mode kept');
+    d.apply({ op: 'setValue', id: idOf(d, 'Level'), text: '13' });
+    const saved = await d.output();
+    const re = await detect(saved);
+    eq([re.layers[0].codec?.lz4, saved.length < 3000, dec.decode(re.payload).includes('"Level": 13')], [mode, true, true], f + ': saved compressed again with the edit');
+  }
+  // LZ4 round trips on awkward inputs
+  const samples = [new Uint8Array(0), new Uint8Array(5).fill(7), new Uint8Array(70000).fill(1), enc.encode('abcabcabcabc'.repeat(500) + 'tail'), Uint8Array.from({ length: 5000 }, (_, k) => (k * 7919) & 255)];
+  eq(samples.map(x => hex(lz4Decompress(lz4Compress(x), x.length)) === hex(x)), samples.map(() => true), 'lz4 compress/decompress round trips');
+  eq(lz4Compress(new Uint8Array(70000).fill(1)).length < 400, true, 'lz4 compresses repetitive data');
+
   // ---- binary plist ----
   const pl = fx('prefs.plist');
   d = await open(pl);
@@ -102,7 +120,7 @@ const idOf = (d: Doc, path: string) => {
   const t0 = Date.now();
   let seed = 7;
   const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  for (const src of [mp, pl, fx('save.nrbf'), fx('collections.nrbf')]) {
+  for (const src of [mp, pl, fx('save.nrbf'), fx('collections.nrbf'), fx('save_lz4array.msgpack'), fx('save_lz4block.msgpack')]) {
     for (let k = 0; k < 150; k++) {
       const m = src.slice(0, k % 3 === 0 ? Math.floor(rnd() * src.length) : src.length);
       for (let f = 0; f < 4; f++) if (m.length > 20) m[8 + Math.floor(rnd() * (m.length - 8))] = Math.floor(rnd() * 256);
