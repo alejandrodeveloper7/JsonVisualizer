@@ -1,6 +1,6 @@
 // Finds how a save is encrypted, given only the key the user knows.
 // Tries the schemes Unity tutorials and games use (AES-CBC/ECB/GCM with the IV in front, given,
-// zero, derived or equal to the key; keys as text, hex, Base64, SHA-256 or PBKDF2; XOR) and keeps
+// zero, derived or equal to the key; keys as text, hex, Base64, SHA-256 or PBKDF2; Easy Save 3; XOR) and keeps
 // the first one whose output detect() recognises. Never runs anything from the file.
 import { aesKey, aesDecryptBlocks } from './aes';
 import { CipherMode, CipherParams, IvSource, Padding, decryptWith, splitIv } from './cipher';
@@ -64,6 +64,7 @@ function plausibleHead(h: Uint8Array): boolean {
   if (h[0] === 0x00 && h[1] === 0x01) return true;                          // BinaryFormatter
   if (h[0] === 0x62 && h[1] === 0x70) return true;                          // bplist00
   if ((h[0] >= 0x80 && h[0] <= 0x9f) || (h[0] >= 0xdc && h[0] <= 0xdf)) return true; // MessagePack map/array
+  if ((h[0] >= 0xc7 && h[0] <= 0xc9) || (h[0] >= 0xd4 && h[0] <= 0xd8)) return true; // MessagePack ext (Lz4Block)
   let i = h[0] === 0xef && h[1] === 0xbb ? 3 : 0;
   for (; i < h.length; i++) { const c = h[i]; if (c < 0x09 || (c > 0x0d && c < 0x20) || c === 0x7f) return false; }
   return true;
@@ -100,6 +101,11 @@ export async function unlock(data: Uint8Array, inp: UnlockInput): Promise<Unlock
     return !!r && r.inner.kind === 'json';
   };
 
+  // Easy Save 3: AES-128-CBC, IV in front, key = Rfc2898DeriveBytes(password, IV as salt, 100 iterations)
+  if (want('aes-cbc') && data.length >= 32 && data.length % 16 === 0) {
+    const key = await pbkdf2(enc.encode(inp.key), data.subarray(0, 16), 100, 'SHA-1', 16);
+    if (await tryOne({ mode: 'aes-cbc', key, iv: null, ivSource: 'prefix', padding: 'pkcs7', keyForm: 'es3' })) return found[found.length - 1];
+  }
   for (const k of await aesKeys(inp)) {
     for (const padding of ['pkcs7', 'zeros'] as Padding[]) {
       if (want('aes-cbc')) {
