@@ -224,3 +224,52 @@ export function wrapLz4(raw: Uint8Array, mode: Lz4Mode): Uint8Array {
   }
   return w.out();
 }
+
+/**
+ * Cheap check that the first bytes of a buffer could start a MessagePack document (used by the key
+ * search on decrypted prefixes): walks the headers without building values, requires map keys to be
+ * strings or integers and strings to be UTF-8. Running out of bytes counts as fine.
+ */
+export function msgpackPrefixOk(b: Uint8Array): boolean {
+  const utf8 = new TextDecoder('utf-8', { fatal: true });
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let p = 0;
+  const stack: number[] = []; // remaining items of open containers; maps count keys and values (odd = expecting a key)
+  const isKeyPos = () => stack.length > 0 && stack[stack.length - 1] < 0 && (-stack[stack.length - 1]) % 2 === 0;
+  const done = () => { while (stack.length) { const t = stack.length - 1; stack[t] += stack[t] < 0 ? 1 : -1; if (stack[t] !== 0) return; stack.pop(); } };
+  const len = (n: number) => (p + n > b.length ? -1 : n === 1 ? dv.getUint8(p) : n === 2 ? dv.getUint16(p) : dv.getUint32(p));
+  while (p < b.length) {
+    const c = b[p++];
+    const key = isKeyPos();
+    let skip = 0, str = -1, open = 0, isMap = false;
+    if (c <= 0x7f || c >= 0xe0) { /* fixint */ }
+    else if (c <= 0x8f) { open = c & 0x0f; isMap = true; }
+    else if (c <= 0x9f) open = c & 0x0f;
+    else if (c <= 0xbf) str = c & 0x1f;
+    else switch (c) {
+      case 0xc0: case 0xc2: case 0xc3: break;
+      case 0xcc: case 0xd0: skip = 1; break;
+      case 0xcd: case 0xd1: skip = 2; break;
+      case 0xce: case 0xd2: case 0xca: skip = 4; break;
+      case 0xcf: case 0xd3: case 0xcb: skip = 8; break;
+      case 0xd9: case 0xda: case 0xdb: { const n = 1 << (c - 0xd9); str = len(n); if (str < 0) return true; p += n; break; }
+      case 0xc4: case 0xc5: case 0xc6: { const n = 1 << (c - 0xc4); const l = len(n); if (l < 0) return true; skip = n + l; break; }
+      case 0xc7: case 0xc8: case 0xc9: { const n = 1 << (c - 0xc7); const l = len(n); if (l < 0) return true; skip = n + 1 + l; break; }
+      case 0xd4: case 0xd5: case 0xd6: case 0xd7: case 0xd8: skip = 1 + (1 << (c - 0xd4)); break;
+      case 0xdc: case 0xdd: { const n = c === 0xdc ? 2 : 4; open = len(n); if (open < 0) return true; p += n; break; }
+      case 0xde: case 0xdf: { const n = c === 0xde ? 2 : 4; open = len(n); if (open < 0) return true; p += n; isMap = true; break; }
+      default: return false; // 0xc1 is never used
+    }
+    if (key && !(str >= 0 || c <= 0x7f || c >= 0xe0 || (c >= 0xcc && c <= 0xd3))) return false; // keys: strings or integers
+    if (str >= 0) {
+      if (p + str > b.length) { try { utf8.decode(b.subarray(p), { stream: true }); return true; } catch { return false; } }
+      try { utf8.decode(b.subarray(p, p + str)); } catch { return false; }
+      p += str;
+    }
+    p += skip;
+    if (open) { stack.push(isMap ? -open * 2 : open); continue; }
+    done();
+    if (!stack.length && p < b.length) return false; // one document only
+  }
+  return true;
+}

@@ -129,7 +129,7 @@ export default function App() {
 
   const onUnlocked = useCallback((ni: DocInfo) => {
     showDoc(ni);
-    if (ni.cipher) showToast(t('unlock_ok', { m: describeCipher(ni.cipher, t) }));
+    if (ni.cipher) showToast(t(ni.readOnly ? 'unlock_ok_ro' : 'unlock_ok', { m: describeCipher(ni.cipher, t) }));
   }, [showDoc, showToast, t]);
 
   /** Back to the hex view of a file read with a schema, to change the schema. */

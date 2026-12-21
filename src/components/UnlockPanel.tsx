@@ -6,7 +6,12 @@ import { useT } from '../lib/i18n';
 /** "AES-CBC · clave como texto · IV al inicio del archivo" */
 export function describeCipher(c: CipherInfo, t: (k: string) => string): string {
   const kf = c.keyForm.startsWith('pbkdf2') ? `${t('kf_pbkdf2')} (${c.keyForm.split('-').slice(1, 3).join('-').toUpperCase()}, ${c.keyForm.split('-')[3]})` : t('kf_' + c.keyForm);
-  return [t('l_' + c.mode.replace('-', '_')), kf, t('iv_' + c.ivSource)].join(' · ');
+  const parts = [t('l_' + c.mode.replace('-', '_')), kf, t('iv_' + c.ivSource)];
+  if (c.mac) {
+    const unknown = c.mac.startsWith('unknown-');
+    parts.push(`HMAC-${c.mac.replace('unknown-', '').toUpperCase().replace('SHA', 'SHA-')}` + (unknown ? ' ' + t('mac_unknown') : ''));
+  }
+  return parts.join(' · ');
 }
 
 /** Key form for encrypted (or unknown binary) files. The key stays in this component and the worker. */

@@ -134,3 +134,19 @@ Formato: contexto → decisión → motivo → consecuencias. Las decisiones no 
 - **Motivo:** es la compresión por defecto que ofrece MessagePack-CSharp. Sin dependencias (ADR del proyecto: núcleo sin paquetes); el formato de bloque son ~80 líneas.
 - **Alternativas:** paquete npm `lz4js` (dependencia por algo pequeño); solo lectura (impediría guardar).
 - **Consecuencias:** el archivo guardado no es idéntico byte a byte al original (otro compresor), pero MessagePack-CSharp lo lee: comprobado con la librería real. Comprime algo menos que el LZ4 oficial.
+
+## ADR-028 · Cifrados de bloque genéricos: TripleDES/DES y Rijndael-256 propios (2026-12-21)
+- **Decisión:** `core/block.ts` define `BlockCipher` (`size`, `encrypt`, `decrypt` de un bloque) y los modos ECB/CBC y rellenos para cualquier tamaño de bloque. `aes.ts` pasa a ser Rijndael genérico (`nb` 4 = AES, 8 = Rijndael-256 de `RijndaelManaged` con `BlockSize = 256`), `des.ts` implementa DES/TripleDES EDE (clave de 8, 16 o 24 bytes, como .NET) y `md5.ts` el MD5 para las claves `MD5(contraseña)`. Todo puro, sin dependencias.
+- **Motivo:** WebCrypto no tiene DES, TripleDES, Rijndael-256 ni MD5, y son los otros esquemas que aparecen en tutoriales de guardado de Unity. Con un `BlockCipher` común, `cipher.ts` y `unlock.ts` tratan los tres igual (tamaño de bloque, IV delante = un bloque).
+- **Alternativas:** paquetes npm (`crypto-js`, `des.js`): dependencias por ~300 líneas y sin Rijndael-256; tablas de AES aparte de Rijndael-256: código duplicado.
+- **Consecuencias:** verificado contra Node (`des-ede3`, `md5`) y contra BouncyCastle (Rijndael-256). DES simple es TripleDES con las tres claves iguales, así que no es un modo aparte en la interfaz.
+
+## ADR-029 · HMAC al final: se verifica y se vuelve a firmar; sin su clave, solo lectura (2026-12-21)
+- **Decisión:** si ningún esquema funciona con el archivo entero, `unlock()` prueba a quitar 32 (HMAC-SHA256) o 20 (HMAC-SHA1) bytes del final. La firma se busca sobre IV + cifrado o solo el cifrado, con la clave de cifrado, las otras formas de la clave o lo escrito en el campo de la sal. Si se verifica, al guardar se recalcula (`encryptWith`); si no aparece su clave pero el contenido es JSON, el archivo se abre solo para leer (`readonly_mac`) con exportar a JSON.
+- **Motivo:** encrypt-then-MAC es el patrón recomendado para evitar trampas en los saves; guardar sin recalcular la firma rompería el archivo en el juego, y aceptar sin firma ni JSON daría falsos positivos.
+- **Alternativas:** campo propio para la clave HMAC (otro campo para un caso raro; la sal ya es "otro secreto del juego"); ignorar la firma y guardar sin ella (el juego rechazaría el archivo).
+
+## ADR-030 · Filtros de la búsqueda de clave: prefijo de 2 KB y relleno del último bloque (2026-12-21)
+- **Decisión:** antes de descifrar todo, `tryOne()` exige (1) que los 32 primeros bytes descifrados parezcan un formato conocido, con UTF-8 válido si es texto; (2) que los primeros 2 KB pasen `plausiblePrefix` (UTF-8 estricto en streaming, o la estructura de MessagePack con `msgpackPrefixOk`); y (3) con PKCS#7, que el último bloque tenga relleno válido. La descifra de AES usa tablas para `InvMixColumns`.
+- **Motivo:** con más modos y formas de clave los candidatos se multiplicaron (×3 cifrados, + MD5) y una clave errónea en 1 MB pasaba de 0,8 s a 25 s. Ahora 1 MB con clave errónea tarda ~0,5 s sin sal y ~1,2 s con sal.
+- **Consecuencias:** un archivo corto entra entero en el prefijo: hay que quitarle el relleno antes de mirarlo (E-015).

@@ -1,6 +1,6 @@
 [package]
 name = "json-visualizer"
-version = "0.5.0"
+version = "0.6.0"
 description = "Visor y editor de JSON y partidas guardadas"
 edition = "2021"
 authors = ["alejandrodeveloper7"]
