@@ -1,6 +1,6 @@
 // Encrypted saves made the way Unity/C# code makes them (Node's crypto plays the C# side).
 import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync, randomBytes } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { eq, done } from './harness';
 import { aesKey, aesEncryptBlocks, aesDecryptBlocks, pkcs7Pad, pkcs7Unpad } from '../src/core/aes';
 import { detect } from '../src/core/detect';
@@ -127,6 +127,21 @@ async function editGold(d: Doc) {
     const r = await open(file, 'MySecretKey12345');
     eq(r?.d.info().layers, ['base64', 'aes-cbc', f.endsWith('msgpack') ? 'msgpack' : 'nrbf'], f + ' inside AES-CBC + Base64 opens as a tree');
     if (f.endsWith('msgpack')) eq(Buffer.from(await r!.d.output()).equals(Buffer.from(file)), true, f + ': unedited save re-encrypts to the same bytes');
+  }
+
+  // Easy Save 3: AES-128-CBC, IV in front, key = Rfc2898DeriveBytes(password, IV, 100) (SHA-1), optional gzip inside
+  for (const zip of [false, true]) {
+    const iv = randomBytes(16);
+    const key = pbkdf2Sync('myES3password', iv, 100, 16, 'sha1');
+    const body = Buffer.from(SAVE);
+    const file = u8(Buffer.concat([iv, cbc(key, iv, zip ? gzipSync(body) : body)]));
+    const r = await open(file, 'myES3password');
+    eq([r?.u.params.keyForm, r?.d.info().layers], ['es3', zip ? ['aes-cbc', 'gzip'] : ['aes-cbc']], `Easy Save 3${zip ? ' + gzip' : ''} opens with the password`);
+    if (!zip) eq(Buffer.from(await r!.d.output()).equals(Buffer.from(file)), true, 'Easy Save 3: unedited save re-encrypts to the same bytes');
+    const out = await editGold(r!.d);
+    const plain = createDecipheriv('aes-128-cbc', key, out.subarray(0, 16));
+    const txt = Buffer.concat([plain.update(out.subarray(16)), plain.final()]);
+    eq((zip ? gunzipSync(txt) : txt).toString().includes('999'), true, `Easy Save 3${zip ? ' + gzip' : ''}: edit saved and readable by the game's scheme`);
   }
 
   done();

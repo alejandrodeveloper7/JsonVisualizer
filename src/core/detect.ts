@@ -4,6 +4,7 @@
 import { CipherMode, CipherParams, encryptWith } from './cipher';
 import { looksLikeBase64, decodeBase64, encodeBase64 } from './base64';
 import { CodecParams, CodecType, decodeCodec, encodeCodec } from './codec';
+import { looksLikeMsgpackLz4 } from './msgpack';
 
 export type LayerType = 'bom' | 'utf16le' | 'utf16be' | 'gzip' | 'zlib' | 'base64' | CipherMode | CodecType;
 /**
@@ -113,6 +114,7 @@ function classify(b: Uint8Array): PayloadKind {
   const i = firstNonWs(b);
   if (b[i] === 0x3c && !looksBinary(b)) return 'xml';
   if (isText(b)) return 'text';
+  if (looksLikeMsgpackLz4(b)) return 'messagepack';
   // MessagePack map/array at top level (fixmap 0x80-0x8f, map16/32, fixarray, array16/32)
   const c = b[0];
   if (((c >= 0x80 && c <= 0x9f) || c === 0xde || c === 0xdf || c === 0xdc || c === 0xdd) && entropy(b) < 7.2) return 'messagepack';
