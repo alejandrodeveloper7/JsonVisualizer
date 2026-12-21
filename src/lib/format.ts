@@ -13,3 +13,6 @@ export const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
 
 /** Cuts a text for a toast or a tooltip. */
 export const ellipsis = (s: string, max = 60) => (s.length > max ? s.slice(0, max) + '…' : s);
+
+/** Same path or name with another extension: withExt('C:\\saves\\slot1.dat', '.json') → 'C:\\saves\\slot1.json'. */
+export const withExt = (p: string, ext: string) => p.replace(/(\.[^.\\/]*)?$/, ext);

@@ -69,6 +69,8 @@ export interface DocInfo {
   rootType: number;
   /** How the file was decrypted, when it was. Never carries the key. */
   cipher: CipherInfo | null;
+  /** i18n key when the whole document is read only (BinaryFormatter); it can only be exported as JSON. */
+  readOnly: string | null;
 }
 
 export interface CipherInfo { mode: CipherMode; keyForm: string; ivSource: IvSource; padding: Padding; }

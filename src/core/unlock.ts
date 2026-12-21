@@ -4,7 +4,8 @@
 // the first one whose output detect() recognises. Never runs anything from the file.
 import { aesKey, aesDecryptBlocks } from './aes';
 import { CipherMode, CipherParams, IvSource, Padding, decryptWith, splitIv } from './cipher';
-import { detect, Detection, Layer, looksLikeBase64, decodeBase64 } from './detect';
+import { detect, Detection, Layer } from './detect';
+import { looksLikeBase64, decodeBase64 } from './base64';
 import type { UnlockInput } from './types';
 
 // UnlockInput (types.ts): salt = PBKDF2 / Rfc2898DeriveBytes salt, iv = fixed IV or GCM nonce
@@ -61,6 +62,8 @@ function plausibleHead(h: Uint8Array): boolean {
   if (h[0] === 0x1f && h[1] === 0x8b) return true;                          // gzip
   if ((h[0] & 0x0f) === 8 && ((h[0] << 8) | h[1]) % 31 === 0) return true;  // zlib
   if (h[0] === 0x00 && h[1] === 0x01) return true;                          // BinaryFormatter
+  if (h[0] === 0x62 && h[1] === 0x70) return true;                          // bplist00
+  if ((h[0] >= 0x80 && h[0] <= 0x9f) || (h[0] >= 0xdc && h[0] <= 0xdf)) return true; // MessagePack map/array
   let i = h[0] === 0xef && h[1] === 0xbb ? 3 : 0;
   for (; i < h.length; i++) { const c = h[i]; if (c < 0x09 || (c > 0x0d && c < 0x20) || c === 0x7f) return false; }
   return true;

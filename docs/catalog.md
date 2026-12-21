@@ -33,6 +33,7 @@ APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBK
 |---|---|---|---|
 | Parser tolerante | `core/parser.ts` → `parse(bytes)` | Índice `Parsed` en arrays tipados, `Issue[]` con línea/columna | Cualquier validación de texto JSON (también valores sueltos: `Doc.validateValue`) |
 | Detección por capas | `core/detect.ts` → `detect()`, `reapply()` | Quita y repone BOM, UTF-16, gzip, zlib, Base64; clasifica el payload (`looksBinary` evita tomar datos cifrados por texto) | Añadir capas nuevas (AES en fase 2) |
+| Códecs binarios | `core/codec.ts` → `decodeCodec`, `encodeCodec`; `core/msgpack.ts`, `core/bplist.ts`, `core/nrbf.ts`; árbol común en `core/jval.ts` | MessagePack y plist binario ⇄ JSON (lectura y guardado), BinaryFormatter → JSON (solo lectura, sin ejecutar nada). Capa `codec` al final de `layers` | Cualquier formato binario autodescriptivo nuevo: un `decodeX`/`encodeX` a `JVal` y su caso en `codec.ts` |
 | Cifrado | `core/aes.ts`, `core/cipher.ts`, `core/unlock.ts` | AES (ECB/CBC puro, GCM con WebCrypto), XOR, PBKDF2/SHA-256, búsqueda del esquema con la clave | Cualquier formato cifrado nuevo: un modo en `cipher.ts` y su candidato en `unlock.ts` |
 | Modelo de documento | `core/doc.ts` → `class Doc` | Filas visibles, expansión, búsqueda, tablas, rutas, Newtonsoft, edición por splice, deshacer/rehacer, serializar | Cualquier operación sobre el documento abierto |
 | RPC con el worker | `core/worker.ts` + `lib/rpc.ts` → `core.*` | Llamadas asíncronas tipadas al `Doc`, transfiere `Uint8Array` | Toda nueva operación del núcleo: añadir en `api` (worker) **y** en `core` (rpc) |
@@ -53,8 +54,12 @@ APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBK
 - **`aes.ts`**: `aesKey`, `aesEncryptBlocks`, `aesDecryptBlocks` (`iv` null = ECB), `pkcs7Pad`, `pkcs7Unpad`.
 - **`cipher.ts`**: `CipherParams`, `IvSource`, `Padding`, `decryptWith`, `encryptWith`, `splitIv`.
 - **`unlock.ts`**: `unlock(data, input)`, `unlockDetection(det, input)`, `bytesForms(s)` (texto/hex/Base64).
-- **`detect.ts`**: `LayerType` (incluye los modos de cifrado), `Layer.cipher`, `PayloadKind`, `Detection`, `detect`, `reapply`, `looksLikeBase64`, `decodeBase64`, `gzip`/`gunzip`, `deflate`/`inflate`, `encodeBase64`, `encodeUtf16`.
-- **`doc.ts`** (`Doc`): `load`, `children`, `keyOf`, `isTable`, `rows`, `row`, `indexOfId`, `toggle`, `expandAll`, `reveal`, `path`, `detail`, `rawText`, `prettyText`, `resolveRef`, `search`, `tableInfo`, `tableRows`, `lines`, `fullText`, `hexRows`, `serialize`, `validateValue`, `apply`, `doUndo`, `doRedo`, `output`, `info`. Internos útiles: `shortTypeName` (`$type` → nombre corto), `spliceBytes` (función del módulo), `skipWsComments`, `splice`/`doSplice`, `commitStructure` (tras cada reparse).
+- **`detect.ts`**: `LayerType` (incluye los modos de cifrado y los códecs), `Layer.cipher`, `Layer.codec`, `PayloadKind`, `Detection`, `detect`, `reapply`, `gzip`/`gunzip`, `deflate`/`inflate`, `encodeUtf16`.
+- **`base64.ts`**: `looksLikeBase64`, `decodeBase64` (null si no es Base64), `encodeBase64`, `toBase64` (a string), `fromBase64` (de string; lanza `err_codec_base64`).
+- **`jval.ts`**: `JVal` (`JNum` guarda el literal, `JObj` los miembros en orden), `num`, `obj`, `isNum`, `isObj`, `isFloatLit`, `intLit`, `floatLit` (forma corta, float32 incluido), `floatOf`, `intOf` (bigint), `tagged` (objetos `{"$binary": …}`), `writeJson`, `readJson` (con `parse()`), `ByteWriter`, `ByteReader`.
+- **`codec.ts`**: `CodecType` (`msgpack`, `bplist`, `nrbf`), `CodecParams` (`f32`, `readOnly`), `decodeCodec(kind, bytes)` (null si no decodifica), `encodeCodec(params, json)` (lanza `err_codec_*`).
+- **`msgpack.ts`**: `decodeMsgpack`, `encodeMsgpack`. **`bplist.ts`**: `decodeBplist`, `encodeBplist`. **`nrbf.ts`**: `decodeNrbf` (solo lectura; `List<T>` y `Dictionary<K,V>` aplanados).
+- **`doc.ts`** (`Doc`): `load`, `children`, `keyOf`, `isTable`, `rows`, `row`, `indexOfId`, `toggle`, `expandAll`, `reveal`, `path`, `detail`, `rawText`, `prettyText`, `resolveRef`, `search`, `tableInfo`, `tableRows`, `lines`, `fullText`, `hexRows`, `serialize`, `validateValue`, `apply`, `doUndo`, `doRedo`, `output(plain?)` (`plain`: solo el JSON, para exportar), `readOnly()` (clave i18n si el formato es de solo lectura), `info`. Internos útiles: `shortTypeName` (`$type` → nombre corto), `spliceBytes` (función del módulo), `skipWsComments`, `splice`/`doSplice`, `commitStructure` (tras cada reparse).
 - **`worker.ts`**: tabla `api` de métodos expuestos; `formatText` crea un `Doc` temporal para formatear texto suelto.
 
 ### `src/lib/`
@@ -98,6 +103,7 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 | Formatear un tamaño en bytes | `fmtBytes` | `lib/format.ts` |
 | Nombre de archivo de una ruta | `baseName` | `lib/format.ts` |
 | Recortar un texto con "…" | `ellipsis` | `lib/format.ts` |
+| Cambiar la extensión de una ruta | `withExt` | `lib/format.ts` |
 | Convertir texto del usuario a literal JSON | `toJsonLiteral` / `inferJsonLiteral` | `lib/jsonValue.ts` |
 | Saber si un nodo es array u objeto | `isContainer(t)` | `core/parser.ts` |
 | Arrastrar para redimensionar | `startHorizontalDrag` | `lib/drag.ts` |
@@ -115,7 +121,11 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 | Cifrar / descifrar con un esquema conocido | `encryptWith`, `decryptWith` | `core/cipher.ts` |
 | Interpretar lo que el usuario escribe como bytes | `bytesForms` | `core/unlock.ts` |
 | Comprimir / descomprimir | `gzip`, `gunzip`, `deflate`, `inflate` | `core/detect.ts` |
-| Base64 / UTF-16 | `encodeBase64`, `encodeUtf16` | `core/detect.ts` |
+| Base64 | `encodeBase64`, `decodeBase64`, `toBase64`, `fromBase64`, `looksLikeBase64` | `core/base64.ts` |
+| UTF-16 | `encodeUtf16` | `core/detect.ts` |
+| Leer o escribir binario con límites | `ByteReader`, `ByteWriter` | `core/jval.ts` |
+| Número JSON ⇄ entero de 64 bits / float | `intLit`, `floatLit`, `intOf`, `floatOf`, `isFloatLit` | `core/jval.ts` |
+| Árbol JSON genérico desde/hacia texto | `readJson`, `writeJson` | `core/jval.ts` |
 | Copiar al portapapeles | `copyText` | `lib/host.ts` |
 | Guardar una preferencia | `store.get/set` | `lib/host.ts` |
 | Traducir un texto | `useT()` / `translate` | `lib/i18n.ts` |
@@ -126,11 +136,13 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 |---|---|---|
 | `tests/harness.ts` | `eq()` y `done()` comunes a todas las pruebas | — |
 | `tests/core.test.ts` | Núcleo: parser, errores, edición, capas, deshacer/rehacer, detección | `npm test` |
-| `tests/crypto.test.ts` | Cifrado: vectores FIPS-197, y saves hechos como en C# (CBC+IV+Base64, Rfc2898, ECB+SHA-256, GCM, gzip dentro, XOR, IV fijo con relleno a ceros, clave errónea) con ida y vuelta | `npm test` |
+| `tests/crypto.test.ts` | Cifrado: vectores FIPS-197, y saves hechos como en C# (CBC+IV+Base64, Rfc2898, ECB+SHA-256, GCM, gzip dentro, XOR, IV fijo con relleno a ceros, clave errónea, MessagePack y BinaryFormatter cifrados) con ida y vuelta | `npm test` |
+| `tests/codec.test.ts` | Códecs: MessagePack (ida y vuelta idéntica, float32, enteros de 64 bits, `$map`, dentro de gzip+Base64), plist binario, BinaryFormatter contra el JSON esperado, solo lectura, exportar, fuzzing de archivos dañados | `npm test` |
 | `tests/lib.test.ts` | Utilidades: rutas, literales JSON, formato | `npm test` |
 | `tests/perf.ts` + `tests/gen.cjs` | Rendimiento con un archivo generado (400.000 jugadores ≈ 114 MB) | `npm run perf` |
-| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto, save cifrado (`--big`: 114 MB) | `npm run test:ui` |
-| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (clave `MySecretKey12345`) | — |
+| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto, save cifrado, formatos binarios (`--big`: 114 MB) | `npm run test:ui` |
+| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (clave `MySecretKey12345`), `save.msgpack`, `intkeys.msgpack`, `prefs.plist` (hechos con Python `msgpack`/`plistlib`), `save.nrbf` y `collections.nrbf` + su `.expected.json` (hechos con .NET 8) | — |
+| `tests/nrbf-gen/` | Programa C# (.NET 8, BinaryFormatter activado a propósito) que genera los `.nrbf` de prueba: `dotnet run -- tests/fixtures`. Solo para regenerarlos, no forma parte de la app ni del CI | — |
 | `scripts/test.mjs`, `scripts/perf.mjs` | Lanzadores de las pruebas con esbuild | — |
 | `scripts/build-windows-cross.sh` | Compilación cruzada del `.exe` desde Linux (MinGW; necesita `WebView2Loader.dll` al lado) | — |
 | `.github/workflows/build-release.yml` | CI en Windows: typecheck, pruebas, build MSVC, metadatos del `.exe`, zip portable y Release | PR y push a `main` |

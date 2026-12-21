@@ -49,7 +49,7 @@ const api: Record<string, (...a: any[]) => any> = {
   apply: (op: any) => { const r = doc!.apply(op); return { ...r, info: doc!.info() }; },
   undo: () => { doc!.doUndo(); return doc!.info(); },
   redo: () => { doc!.doRedo(); return doc!.info(); },
-  async output() { return await doc!.output(); },
+  async output(plain?: boolean) { return await doc!.output(plain); },
   markSaved: () => { doc!.savedVersion = doc!.version; return doc!.info(); },
   formatText: (text: string, pretty: boolean) => {
     const d = new Doc();

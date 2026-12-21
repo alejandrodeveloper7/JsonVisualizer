@@ -147,7 +147,29 @@ async def encrypted_save(app: App):
     plain = subprocess.run(['node', '-e', js, '/tmp/jv-out-aes.sav'], capture_output=True, text=True).stdout
     check('"version": 13' in plain and '"version": 12' not in plain, 'saved file is Base64 + AES-CBC again, with the edit')
 
-SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save)]
+async def binary_formats(app: App):
+    """MessagePack opens as a tree and saves back as MessagePack; BinaryFormatter is read only and exports JSON."""
+    await app.start()
+    await app.open(FIX / 'save.msgpack', wait='.trow')
+    check(await app.pg.locator('.pipeline .layer:has-text("MessagePack")').count() == 1, 'pipeline shows MessagePack')
+    await app.expand('player')
+    await app.pg.click('.trow:has-text("level")'); await app.pg.wait_for_timeout(200)
+    await app.pg.fill('.detail input.inp >> nth=1', '13'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(300)
+    raw = await app.save_download('/tmp/jv-out.msgpack')
+    check(b'\xa5level\x0d' in raw and raw[:1] == b'\x87', 'saved as MessagePack with level = 13')
+    await app.shot('msgpack_tree')
+    await app.open(FIX / 'save.nrbf', wait='.trow')
+    check(await app.pg.locator('.pipeline .layer:has-text("BinaryFormatter")').count() == 1, 'pipeline shows BinaryFormatter')
+    await app.pg.click('.trow:has-text("playerName")'); await app.pg.wait_for_timeout(200)
+    check(await app.pg.locator('.detail .readonly:has-text("BinaryFormatter")').count() == 1, 'detail panel explains read only')
+    check(await app.pg.locator('.tbtn:has-text("Exportar JSON")').count() == 1, 'Export JSON replaces Save')
+    async with app.pg.expect_download() as dl: await app.pg.click('.tbtn:has-text("Exportar JSON")')
+    d = await dl.value
+    data = json.loads(Path(await d.path()).read_text())
+    check(d.suggested_filename == 'save.json' and data['playerName'] == 'Aria' and data['equipped'] == {'$ref': '7'}, f'exported {d.suggested_filename} as JSON')
+    await app.shot('nrbf_readonly')
+
+SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats)]
 
 # ---------------- runner ----------------
 

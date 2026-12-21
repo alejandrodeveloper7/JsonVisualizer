@@ -1,0 +1,46 @@
+{
+  "$id": "1",
+  "$type": "Collections, gen",
+  "names": {
+    "$type": "System.Collections.Generic.List`1[[System.String, mscorlib]]",
+    "$values": [
+      "a",
+      "b",
+      "c"
+    ]
+  },
+  "byId": {
+    "$type": "System.Collections.Generic.Dictionary`2[[System.Int32, mscorlib],[System.String, mscorlib]]",
+    "$values": [
+      {
+        "Key": 1,
+        "Value": "uno"
+      },
+      {
+        "Key": 2,
+        "Value": "dos"
+      }
+    ]
+  },
+  "jagged": [
+    [
+      1
+    ],
+    [
+      2,
+      3
+    ]
+  ],
+  "price": 19.99,
+  "letter": "ñ",
+  "played": "1.02:03:04.5000000",
+  "tags": [
+    "x",
+    null,
+    "y"
+  ],
+  "boxed": 42,
+  "self": {
+    "$ref": "1"
+  }
+}

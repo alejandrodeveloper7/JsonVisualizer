@@ -603,7 +603,12 @@ export class Doc {
 
   // ---------- editing ----------
 
-  canEdit() { return this.kind === 'json' && !this.p.error; }
+  canEdit() { return this.kind === 'json' && !this.p.error && !this.readOnly(); }
+
+  /** i18n key explaining why the document cannot be changed at all (a read-only codec), or null. */
+  readOnly(): string | null {
+    return this.layers.some(l => l.codec?.readOnly) ? 'readonly_nrbf' : null;
+  }
 
   private expandedIds(): Int32Array {
     const out: number[] = [];
@@ -643,6 +648,7 @@ export class Doc {
 
   apply(op: EditOp): { ok: boolean; error?: string; select?: number } {
     if (op.op === 'replaceText') {
+      if (this.readOnly()) return { ok: false, error: 'err_cannot_edit' };
       const ins = enc.encode(op.text);
       return this.splice(0, this.p.bytes.length, ins, 0, this.p.count, true);
     }
@@ -795,8 +801,9 @@ export class Doc {
     return true;
   }
 
-  async output(): Promise<Uint8Array> {
-    const out = await reapply(this.layers, this.p.bytes);
+  /** The file to save. `plain` gives the JSON text alone (export of a read-only binary format). */
+  async output(plain = false): Promise<Uint8Array> {
+    const out = plain ? this.p.bytes : await reapply(this.layers, this.p.bytes);
     // the result is transferred to the UI thread: never hand over our own buffer
     return out.buffer === this.p.bytes.buffer ? out.slice() : out;
   }
@@ -811,7 +818,7 @@ export class Doc {
       dirty: this.version !== this.savedVersion, canUndo: this.undo.length > 0, canRedo: this.redo.length > 0,
       version: this.version, eol: this.eol === '\r\n' ? 'CRLF' : 'LF', indent: this.minified ? null : this.indentUnit,
       editable: this.canEdit(), rootType: p.count ? p.type[0] : -1,
-      cipher: this.cipherInfo(),
+      cipher: this.cipherInfo(), readOnly: this.readOnly(),
     };
   }
 

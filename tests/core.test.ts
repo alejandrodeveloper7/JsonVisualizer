@@ -1,6 +1,7 @@
 import { parse } from '../src/core/parser';
 import { Doc } from '../src/core/doc';
-import { detect, reapply, gzip, encodeBase64 } from '../src/core/detect';
+import { detect, reapply, gzip } from '../src/core/detect';
+import { encodeBase64 } from '../src/core/base64';
 const enc = new TextEncoder(), dec = new TextDecoder();
 import { eq, done } from './harness';
 async function mk(text: string) { const d = new Doc(); d.load('t.json', text.length, await detect(enc.encode(text))); return d; }

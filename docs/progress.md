@@ -1,10 +1,10 @@
 # Progreso
 
-_Última actualización: 2026-12-20_
+_Última actualización: 2026-12-21_
 
 ## Estado
 
-**Fase 2 (saves cifrados): v0.2.0 hecha.** Con la clave del juego abre saves en AES-CBC, ECB, GCM o XOR, y busca solo el esquema. Al guardar vuelve a cifrar igual. Fase 1 (visor y editor) terminada en v0.1.x y probada en Windows por el usuario.
+**Fase 3a (binarios autodescriptivos): v0.3.0 hecha.** MessagePack y plist binario se abren como árbol, se editan y se guardan en su formato; BinaryFormatter se lee sin ejecutar nada y se exporta a JSON. **Fase 2 (saves cifrados): v0.2.0.** Con la clave del juego abre saves en AES-CBC, ECB, GCM o XOR, y busca solo el esquema. Al guardar vuelve a cifrar igual. Fase 1 (visor y editor) terminada en v0.1.x y probada en Windows por el usuario.
 
 Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en `main` publica su zip portable en Releases (ADR-016). Copia local del usuario en `Json Visualizer\App` y 15 archivos de prueba en `Json Visualizer\Pruebas` (con `LEEME_PRUEBAS.txt`).
 
@@ -24,7 +24,16 @@ Código en GitHub: `alejandrodeveloper7/JsonVisualizer`; cada versión nueva en 
 
 1. ~~Confirmar que el `.exe` arranca en Windows~~ (hecho, 2026-12-20; el usuario pasó los archivos de `Pruebas` sin problemas). La idea #24 está "En desarrollo" en la hoja de ideas.
 2. ~~Fase 2: saves cifrados~~ (hecho en v0.2.0, 2026-12-20). Pendiente de que el usuario la pruebe con un save real de sus juegos.
-3. Fase 3: binario con esquema (BinaryWriter) y lectura segura de BinaryFormatter, MessagePack y plist como árbol.
+3. ~~Fase 3a: lectura segura de BinaryFormatter, MessagePack y plist como árbol~~ (hecho en v0.3.0, 2026-12-21). Pendiente de que el usuario la pruebe con saves reales.
+4. Fase 3b: binario con esquema (BinaryWriter): el usuario describe el orden de campos (int, float, string…) y la app lo lee y escribe. Encaja como un códec más (ver `architecture.md`, puntos de extensión).
+
+## Fase 3a: lo que hay
+
+- `core/codec.ts` (registro), `core/msgpack.ts`, `core/bplist.ts`, `core/nrbf.ts`, árbol común `core/jval.ts`; Base64 movido a `core/base64.ts`.
+- Capa `msgpack`/`bplist`/`nrbf` al final de `layers`: se combina con gzip, Base64 y cifrado (un MessagePack cifrado se abre con la clave y se guarda igual).
+- Tipos sin JSON como objetos `$binary`, `$ext`, `$map`, `$date`, `$uid`, `$set` (ADR-022). Enteros de 64 bits exactos, float32 conservado.
+- BinaryFormatter: estilo Newtonsoft (`$id`/`$ref`/`$type`), `List<T>` y `Dictionary` aplanados, propiedades automáticas con su nombre. Solo lectura (ADR-023); "Exportar JSON" sustituye a Guardar.
+- No soportado todavía: MessagePack comprimido con LZ4 de MessagePack-CSharp (se ve como `$ext`), registros de llamadas remotas de NRBF, escribir BinaryFormatter.
 
 ## Fase 2: lo que hay
 
