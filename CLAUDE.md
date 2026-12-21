@@ -1,42 +1,42 @@
-# Json Visualizer: guía de trabajo
+# Json Visualizer: working guide
 
-Visor y editor de JSON y partidas guardadas para devs de Unity (idea #24). App portable de Windows: Tauri 2 + React 18 + TypeScript.
+JSON and save-file viewer and editor for Unity developers (idea #24). Portable Windows app: Tauri 2 + React 18 + TypeScript.
 
-Este archivo es la puerta de entrada al harness de documentación. Léelo entero antes de tocar código.
+This file is the entry point to the documentation harness. Read all of it before touching code.
 
-## Documentos
+## Documents
 
-| Documento | Para qué | Cuándo se actualiza |
+| Document | Purpose | When it is updated |
 |---|---|---|
-| [docs/progress.md](docs/progress.md) | Estado actual, lo hecho, siguientes pasos y deuda técnica | Al final de cada sesión de trabajo |
-| [docs/architecture.md](docs/architecture.md) | Capas, flujo de datos, modelo de nodos, reglas de dependencia | Cuando cambia una capa, un flujo o una frontera |
-| [docs/catalog.md](docs/catalog.md) | Inventario de dependencias, módulos, sistemas y utilidades reutilizables | Con **cada** cambio que añada, mueva o borre algo |
-| [docs/decisions.md](docs/decisions.md) | Registro de decisiones (ADR) con su motivo | Cada vez que se elige entre alternativas |
-| [docs/mistakes.md](docs/mistakes.md) | Errores ya cometidos, su causa y cómo evitarlos | Cada vez que se arregla un bug no trivial |
+| [docs/progress.md](docs/progress.md) | Current state, what is done, next steps and technical debt | At the end of every work session |
+| [docs/architecture.md](docs/architecture.md) | Layers, data flow, node model, dependency rules | When a layer, a flow or a boundary changes |
+| [docs/catalog.md](docs/catalog.md) | Inventory of dependencies, modules, systems and reusable utilities | With **every** change that adds, moves or deletes something |
+| [docs/decisions.md](docs/decisions.md) | Decision log (ADR) with the reasons | Every time a choice is made between alternatives |
+| [docs/mistakes.md](docs/mistakes.md) | Mistakes already made, their cause and how to avoid them | Every time a non-trivial bug is fixed |
 
-## Reglas
+## Rules
 
-1. **Catálogo primero.** Antes de escribir una función, componente o sistema nuevo, búscalo en `docs/catalog.md` (y con `grep` en `src/`). Si existe algo parecido, reutilízalo o generalízalo; no lo copies.
-2. **Una sola fuente por concepto.** Formatear bytes, convertir texto a valor JSON, escapar rutas, leer/guardar archivos: cada cosa vive en un sitio. Si encuentras un duplicado, muévelo a `src/lib/` (UI) o `src/core/` (núcleo) y anota el cambio en el catálogo.
-3. **Respeta las capas** de `docs/architecture.md`: `core/` no importa nada de React ni de `lib/`; `hooks/` no importa componentes; los componentes no hablan con el worker salvo a través de `lib/rpc.ts`; solo `lib/host.ts` conoce Tauri.
-4. **Editar = splice de bytes.** Toda modificación del documento pasa por `Doc.apply()` → `splice()`. Nunca se re-serializa el documento entero salvo en `format`/`minify`, para conservar el formato original.
-5. **Textos de la interfaz** siempre en `src/lib/i18n.ts`, en español e inglés a la vez.
-6. **Una decisión = una entrada** en `docs/decisions.md`. Un bug arreglado con una lección = una entrada en `docs/mistakes.md`.
-7. **Claves y secretos:** la clave de un save cifrado no sale del worker ni se persiste (ADR-020). Nada de claves en `store`, logs, `DocInfo` ni mensajes de error.
-8. **Pruebas:** todo cambio en `src/core/` o `src/lib/` añade o ajusta un caso en `tests/*.test.ts`; un flujo nuevo de interfaz, un escenario en `tests/ui/run.py`.
+1. **Catalog first.** Before writing a new function, component or system, look for it in `docs/catalog.md` (and with `grep` in `src/`). If something similar exists, reuse or generalize it; do not copy it.
+2. **One source per concept.** Formatting bytes, turning text into a JSON value, escaping paths, reading/saving files: each lives in one place. If you find a duplicate, move it to `src/lib/` (UI) or `src/core/` (core) and note the change in the catalog.
+3. **Respect the layers** in `docs/architecture.md`: `core/` imports nothing from React or `lib/`; `hooks/` does not import components; components only talk to the worker through `lib/rpc.ts`; only `lib/host.ts` knows about Tauri.
+4. **Editing = byte splice.** Every change to the document goes through `Doc.apply()` → `splice()`. The whole document is never re-serialized except in `format`/`minify`, so the original formatting is kept.
+5. **UI text** always in `src/lib/i18n.ts`, in Spanish and English at the same time. Everything else (docs, comments, README, PR titles) is in English (ADR-035).
+6. **One decision = one entry** in `docs/decisions.md`. A fixed bug with a lesson = one entry in `docs/mistakes.md`.
+7. **Keys and secrets:** an encrypted save's key never leaves the worker and is never persisted (ADR-020). No keys in `store`, logs, `DocInfo` or error messages.
+8. **Tests:** every change in `src/core/` or `src/lib/` adds or adjusts a case in `tests/*.test.ts`; a new UI flow adds a scenario in `tests/ui/run.py`.
 
-## Flujo de una tarea
+## Task flow
 
-1. Lee `docs/progress.md` (dónde estamos) y `docs/mistakes.md` (qué no repetir).
-2. Busca en `docs/catalog.md` lo que puedas reutilizar.
-3. Implementa respetando `docs/architecture.md`.
-4. Ejecuta `npm run typecheck` y `npm test`; si tocaste la interfaz, `npm run test:ui`.
-5. Actualiza catálogo, decisiones, errores y progreso en el mismo cambio.
+1. Read `docs/progress.md` (where we are) and `docs/mistakes.md` (what not to repeat).
+2. Look in `docs/catalog.md` for what you can reuse.
+3. Implement following `docs/architecture.md`.
+4. Run `npm run typecheck` and `npm test`; if you touched the UI, `npm run test:ui`.
+5. Update catalog, decisions, mistakes and progress in the same change.
 
-## Comandos
+## Commands
 
-- `npm install` · `npm run dev` (navegador) · `npm run tauri dev` (app nativa)
-- `npm test`: núcleo y utilidades · `npm run typecheck` · `npm run test:ui`: interfaz con Playwright · `npm run perf`
-- Build: `npm run tauri build -- --no-bundle` (Windows) o `scripts/build-windows-cross.sh` (desde Linux)
-- Publicar: subir la versión en `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml` y fusionar en `main`; GitHub Actions crea la Release (ADR-016)
-- Trabajo en ramas y PR contra `main`; el CI compila y prueba cada PR
+- `npm install` · `npm run dev` (browser) · `npm run tauri dev` (native app)
+- `npm test`: core and utilities · `npm run typecheck` · `npm run test:ui`: UI with Playwright · `npm run perf`
+- Build: `npm run tauri build -- --no-bundle` (Windows) or `scripts/build-windows-cross.sh` (from Linux)
+- Release: bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` and merge to `main`; GitHub Actions creates the Release (ADR-016). The release notes are built from PR titles, so write them in English.
+- Work on branches with PRs against `main`; CI builds and tests every PR.

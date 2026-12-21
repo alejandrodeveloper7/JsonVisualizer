@@ -1,10 +1,10 @@
-# Arquitectura
+# Architecture
 
-## Vista general
+## Overview
 
 ```
-┌──────────────── Ventana Tauri (WebView2) ────────────────┐
-│  Hilo de UI (React)                                      │
+┌──────────────── Tauri window (WebView2) ─────────────────┐
+│  UI thread (React)                                       │
 │   App.tsx ── components/* ── lib/i18n, lib/paths         │
 │        │                                                 │
 │        ├── lib/host.ts ──invoke──► Rust (src-tauri)      │
@@ -18,94 +18,94 @@
 └──────────────────────────────────────────────────────────┘
 ```
 
-## Capas y reglas de dependencia
+## Layers and dependency rules
 
-| Capa | Carpeta | Puede importar | Nunca importa |
+| Layer | Folder | May import | Never imports |
 |---|---|---|---|
-| Nativa | `src-tauri/` | crates de Tauri | — |
-| Núcleo | `src/core/` | solo `src/core/` | React, `lib/`, `components/`, Tauri |
-| Puente | `src/lib/rpc.ts`, `src/lib/host.ts` | `core/types.ts` (solo tipos), Tauri | `components/` |
-| Utilidades UI | `src/lib/` | `core/types.ts` (tipos), `core/parser.ts` (solo `T_*` e `isContainer`) | `components/`, `hooks/`, React salvo tipos |
+| Native | `src-tauri/` | Tauri crates | — |
+| Core | `src/core/` | only `src/core/` | React, `lib/`, `components/`, Tauri |
+| Bridge | `src/lib/rpc.ts`, `src/lib/host.ts` | `core/types.ts` (types only), Tauri | `components/` |
+| UI helpers | `src/lib/` | `core/types.ts` (types), `core/parser.ts` (only `T_*` and `isContainer`) | `components/`, `hooks/`, React except types |
 | Hooks | `src/hooks/` | `lib/`, React | `components/` |
-| Interfaz | `src/components/`, `src/App.tsx` | `lib/`, `hooks/`, `core/types.ts`, `core/parser.ts` (solo `T_*` e `isContainer`) | `core/doc.ts`, `core/detect.ts` |
+| Interface | `src/components/`, `src/App.tsx` | `lib/`, `hooks/`, `core/types.ts`, `core/parser.ts` (only `T_*` and `isContainer`) | `core/doc.ts`, `core/detect.ts` |
 
-- El **núcleo** es puro TypeScript y se puede ejecutar en Node para las pruebas. Toda la lógica de datos vive aquí.
-- **Rust** solo lee y escribe bytes. No interpreta archivos (ver ADR-003).
-- La **UI** nunca tiene el documento en memoria: pide al worker lo que va a dibujar (filas visibles, celdas, líneas).
+- The **core** is pure TypeScript and runs in Node for the tests. All data logic lives here.
+- **Rust** only reads and writes bytes. It does not interpret files (see ADR-003).
+- The **UI** never holds the document in memory: it asks the worker for what it is about to draw (visible rows, cells, lines).
 
-## Flujo: abrir
+## Flow: open
 
-1. `host.openDialog()` / arrastrar / `startupPath()` → bytes (`Uint8Array`).
-2. `core.open(name, bytes)` transfiere el buffer al worker.
-3. `detect()` quita capas (BOM, UTF-16, gzip, zlib, Base64) hasta reconocer el contenido → `{ layers, payload, kind }`.
-4. Si `kind === 'json'`, `Doc.load()` llama a `parse()` y construye el índice. Si no, la UI muestra la vista Hex.
-5. La UI recibe `DocInfo` y pide filas con `core.rows(start, count)` según el scroll.
+1. `host.openDialog()` / drag and drop / `startupPath()` → bytes (`Uint8Array`).
+2. `core.open(name, bytes)` transfers the buffer to the worker.
+3. `detect()` peels layers (BOM, UTF-16, gzip, zlib, Base64) until it recognises the content → `{ layers, payload, kind }`.
+4. If `kind === 'json'`, `Doc.load()` calls `parse()` and builds the index. Otherwise the UI shows the Hex view.
+5. The UI receives `DocInfo` and asks for rows with `core.rows(start, count)` as it scrolls.
 
-## Flujo: abrir un save cifrado
+## Flow: open an encrypted save
 
-1. `detect()` clasifica el archivo como `encrypted` (o `binary`/`text` si es pequeño) y la vista Hex muestra `UnlockPanel`.
-2. `core.unlock({ key, salt?, iv?, iterations?, mode? })` → el worker reintenta los bytes que guardó en `open()` con `unlockDetection()`.
-3. `unlock()` genera candidatos (forma de clave × cifrado × modo × origen del IV; `kdf.ts` deriva las claves), descarta pronto los que dan ruido (32 bytes, 256 bytes, 2 KB y lo que sigue a un bin largo, último byte del último bloque; ADR-030, ADR-034), lee el relleno de los datos (ADR-032) y acepta el primero cuyo resultado reconoce `detect()` y es convincente (JSON primero). Si el archivo es Base64 de algo cifrado, quita antes el Base64. Si nada encaja, prueba a quitar un HMAC del final (ADR-029).
-   Los cifrados de bloque implementan `BlockCipher` (`core/block.ts`, que también tiene los modos y rellenos); `cipher.ts` elige el que toca por el modo (`algoritmo-modo`); RC4 y XXTEA están en `stream.ts`. La interfaz nombra cifrados y capas con `lib/cipherText.ts`.
-4. La detección resultante es `capas externas + { type: 'aes-cbc', cipher } + capas internas`, y se abre como cualquier JSON.
-5. Al guardar, `reapply()` llama a `encryptWith()` para esa capa. La clave vive solo en el worker (en el `Layer`); `DocInfo.cipher` lleva el esquema sin la clave.
+1. `detect()` classifies the file as `encrypted` (or `binary`/`text` when it is small) and the Hex view shows `UnlockPanel`.
+2. `core.unlock({ key, salt?, iv?, iterations?, algo?, mode? })` → the worker retries the bytes it kept from `open()` with `unlockDetection()`.
+3. `unlock()` generates candidates (key form × cipher × mode × IV source; `kdf.ts` derives the keys), drops the noisy ones early (32 bytes, 256 bytes, 2 KB and what follows a long bin, the last byte of the last block; ADR-030, ADR-034), reads the padding from the data (ADR-032) and accepts the first one whose result `detect()` recognises and is convincing (JSON first). If the file is Base64 of something encrypted, the Base64 is removed first. If nothing fits, it tries removing an HMAC from the end (ADR-029).
+   Block ciphers implement `BlockCipher` (`core/block.ts`, which also holds the modes and paddings); `cipher.ts` picks the right one from the mode (`algorithm-mode`); RC4 and XXTEA live in `stream.ts`. The interface names ciphers and layers with `lib/cipherText.ts`.
+4. The resulting detection is `outer layers + { type: 'aes-cbc', cipher } + inner layers`, and it opens like any JSON.
+5. On save, `reapply()` calls `encryptWith()` for that layer. The key lives only in the worker (in the `Layer`); `DocInfo.cipher` carries the scheme without the key.
 
-## Flujo: abrir un binario autodescriptivo (MessagePack, plist, BinaryFormatter)
+## Flow: open a self-describing binary (MessagePack, plist, BinaryFormatter)
 
-1. `classify()` reconoce el formato por su cabecera (`bplist00`, cabecera NRBF) o su primer byte (mapa/array MessagePack).
-2. `decodeCodec()` lo convierte en un `JVal` y lo escribe como JSON con sangría de 2 espacios. Si falla (archivo dañado, registro no soportado), devuelve null y el archivo se queda en la vista Hex como antes.
-3. La detección queda `capas externas + { type: 'msgpack' | 'bplist' | 'nrbf', codec }` con `kind: 'json'`: `Doc`, vistas, búsqueda, edición y deshacer funcionan igual que con un JSON.
-4. Valores sin equivalente JSON van como objetos marcados: `{"$binary"}`, `{"$ext", "$data"}`, `{"$map"}`, `{"$date"}`, `{"$uid"}`, `{"$set"}` (ADR-022).
-5. Al guardar, `reapply()` llama a `encodeCodec()`: `readJson()` reparsea el texto editado y el códec escribe el binario. BinaryFormatter es de solo lectura (`DocInfo.readOnly`): la UI cambia Guardar por Exportar JSON (`core.output(true)`).
+1. `classify()` recognises the format by its header (`bplist00`, the NRBF header) or its first byte (MessagePack map/array).
+2. `decodeCodec()` turns it into a `JVal` and writes it as JSON indented with 2 spaces. If that fails (damaged file, unsupported record), it returns null and the file stays in the Hex view as before.
+3. The detection becomes `outer layers + { type: 'msgpack' | 'bplist' | 'nrbf', codec }` with `kind: 'json'`: `Doc`, views, search, editing and undo work exactly as with JSON.
+4. Values with no JSON equivalent become tagged objects: `{"$binary"}`, `{"$ext", "$data"}`, `{"$map"}`, `{"$date"}`, `{"$uid"}`, `{"$set"}` (ADR-022).
+5. On save, `reapply()` calls `encodeCodec()`: `readJson()` reparses the edited text and the codec writes the binary. BinaryFormatter is read-only (`DocInfo.readOnly`): the UI swaps Save for Export JSON (`core.output(true)`).
 
-## Flujo: leer un BinaryWriter con esquema
+## Flow: read BinaryWriter data with a schema
 
-1. Un archivo sin formato reconocido (`binary`, `encrypted`…) abre la vista Hex con `SchemaPanel` (y `UnlockPanel` si puede estar cifrado).
-2. `core.readSchema(texto)` → el worker hace `parseSchema()` y `decodeSchemaCodec()` sobre el payload que guardó en `open()` (ya sin gzip/Base64). Si no encaja, devuelve `SchemaFail` con línea del esquema o ruta del campo y byte; la UI lo muestra bajo el formulario.
-3. Si encaja, la detección queda `capas externas + { type: 'schema', codec: { schema } }` y se abre como JSON. El esquema se guarda en `jv.schemas[nombre]` y se aplica solo la próxima vez que se abra ese archivo.
-4. Al guardar, `encodeWithSchema()` escribe los campos en orden; los campos que son longitud de un array se reescriben con la longitud real. "Cambiar esquema" (`core.reopen()`) vuelve a la vista Hex sin reaplicar el esquema recordado.
+1. A file with no recognised format (`binary`, `encrypted`…) opens the Hex view with `SchemaPanel` (and `UnlockPanel` if it may be encrypted).
+2. `core.readSchema(text)` → the worker runs `parseSchema()` and `decodeSchemaCodec()` on the payload it kept from `open()` (already without gzip/Base64). If it does not fit, it returns a `SchemaFail` with the schema line or the field path and byte; the UI shows it under the form.
+3. If it fits, the detection becomes `outer layers + { type: 'schema', codec: { schema } }` and opens as JSON. The schema is stored in `jv.schemas[name]` and applied automatically the next time that file is opened.
+4. On save, `encodeWithSchema()` writes the fields in order; fields that hold an array length are rewritten with the real length. "Change schema" (`core.reopen()`) goes back to the Hex view without applying the remembered schema.
 
-## Modelo de nodos (parser.ts)
+## Node model (parser.ts)
 
-Árbol **en preorden** sobre arrays tipados, sin objetos por nodo:
+A **pre-order** tree over typed arrays, with no object per node:
 
-- `type`, `parent`, `end` (el subárbol de `i` es `[i, end[i])`), `nchild`, `sib`, `depth`.
-- `keyS/keyE`, `valS/valE`: offsets en bytes de la clave y del valor en el buffer original.
-- Los valores se decodifican bajo demanda (`decodeStringToken`, `decodeRaw`).
-- `lineStarts` permite pasar de offset a línea/columna en O(log n).
+- `type`, `parent`, `end` (the subtree of `i` is `[i, end[i])`), `nchild`, `sib`, `depth`.
+- `keyS/keyE`, `valS/valE`: byte offsets of the key and the value in the original buffer.
+- Values are decoded on demand (`decodeStringToken`, `decodeRaw`).
+- `lineStarts` maps an offset to a line/column in O(log n).
 
-Así un archivo de cientos de MB ocupa unas pocas veces su tamaño y se recorre sin crear objetos.
+This way a file of hundreds of MB takes a few times its size in memory and is walked without creating objects.
 
-## Flujo: editar
+## Flow: edit
 
-1. La UI envía un `EditOp` (`setValue`, `rename`, `delete`, `add`, `replaceText`, `format`, `minify`).
-2. `Doc.apply()` calcula el rango de bytes afectado y llama a `splice(s, e, bytesNuevos, ...)`.
-3. `doSplice()` construye el buffer nuevo, **re-parsea** y recoloca el estado de expansión (`expanded`) desplazando los ids posteriores.
-4. Se guarda una `UndoEntry` (bytes quitados y puestos). Deshacer aplica el splice inverso.
-5. Fuera del rango editado no cambia ni un byte: se conservan formato, orden de claves y comentarios.
+1. The UI sends an `EditOp` (`setValue`, `rename`, `delete`, `add`, `replaceText`, `format`, `minify`).
+2. `Doc.apply()` works out the affected byte range and calls `splice(s, e, newBytes, ...)`.
+3. `doSplice()` builds the new buffer, **reparses** it and moves the expansion state (`expanded`) by shifting the later ids.
+4. An `UndoEntry` is stored (bytes removed and inserted). Undo applies the inverse splice.
+5. Not a single byte changes outside the edited range: formatting, key order and comments are kept.
 
-## Flujo: guardar
+## Flow: save
 
-1. `core.output()` → `reapply(layers, bytes)` vuelve a aplicar las capas en orden inverso (p. ej. JSON → MessagePack → gzip → Base64). `core.output(true)` devuelve solo el JSON (exportar).
-2. `host.saveToPath(path, bytes, backup)` → Rust `write_file`: copia `.bak` la primera vez por sesión, escribe en `.<nombre>.jv-tmp` y renombra encima (atómico). Si el rename falla, escribe directamente.
+1. `core.output()` → `reapply(layers, bytes)` applies the layers again in reverse order (e.g. JSON → MessagePack → gzip → Base64). `core.output(true)` returns only the JSON (export).
+2. `host.saveToPath(path, bytes, backup)` → Rust `write_file`: makes a `.bak` copy the first time in a session, writes to `.<name>.jv-tmp` and renames it over the file (atomic). If the rename fails, it writes directly.
 
-## Composición de la interfaz
+## Interface composition
 
-`App.tsx` guarda el estado global (documento, selección, vista, búsqueda) y conecta las piezas:
+`App.tsx` holds the global state (document, selection, view, search) and wires the pieces together:
 
-- **Hooks:** `useStoredState` (preferencias en `localStorage`), `useRecentFiles`, `useToast` + `makeCopier`, `useGlobalShortcuts`.
-- **Barras:** `InfoBar` (formato y errores), `StatusBar`, `SearchBox`, `Welcome`; iconos en `Icon.tsx`.
-- **Vistas** (abajo) y `DetailPanel` reciben callbacks; ninguna llama a otra.
+- **Hooks:** `useStoredState` (preferences in `localStorage`), `useRecentFiles`, `useToast` + `makeCopier`, `useGlobalShortcuts`.
+- **Bars:** `InfoBar` (format and errors), `StatusBar`, `SearchBox`, `Welcome`; icons in `Icon.tsx`.
+- **Views** (below) and `DetailPanel` receive callbacks; none of them calls another.
 
-## Vistas
+## Views
 
-- `TreeView` y `TableView` usan `VirtualList`: altura fija por fila y barra de scroll escalada cuando hay más filas de las que el navegador puede desplazar (`MAX_H = 12 M px`).
-- `TextView` muestra el texto completo con numeración y marca de línea de error.
-- `HexView` (en `Misc.tsx`) para binarios no reconocidos.
-- `DetailPanel` muestra y edita el nodo seleccionado.
+- `TreeView` and `TableView` use `VirtualList`: fixed row height and a scaled scrollbar when there are more rows than the browser can scroll (`MAX_H = 12 M px`).
+- `TextView` shows the full text with line numbers and the error line marked.
+- `HexView` (in `Misc.tsx`) for unrecognised binaries.
+- `DetailPanel` shows and edits the selected node.
 
-## Puntos de extensión previstos
+## Planned extension points
 
-- **Fase 2 (cifrado):** nuevo `LayerType` (`aes`) en `detect.ts` + su inverso en `reapply()`. La clave la pide la UI y viaja por `rpc`.
-- **Fase 3 (binario autodescriptivo):** hecho como capa de códec que produce texto JSON (ADR-021), no como un `Parsed` propio.
-- **Fase 3b (BinaryWriter con esquema):** hecho como códec `schema` (ADR-024). Tipos nuevos en el esquema: un caso en `prim()` de lectura y escritura de `schema.ts` y su alias en `ALIASES`.
+- **Phase 2 (encryption):** done as a new `LayerType` in `detect.ts` plus its inverse in `reapply()`. The UI asks for the key and it travels through `rpc`.
+- **Phase 3 (self-describing binary):** done as a codec layer that produces JSON text (ADR-021), not as a `Parsed` of its own.
+- **Phase 3b (BinaryWriter with a schema):** done as the `schema` codec (ADR-024). New schema types: one case in the read and write `prim()` of `schema.ts` and its alias in `ALIASES`.

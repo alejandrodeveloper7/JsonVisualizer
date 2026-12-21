@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      FILE_DESCRIPTION: Json Visualizer - visor y editor de JSON y partidas guardadas
+      FILE_DESCRIPTION: Json Visualizer - JSON and save file viewer and editor
     steps:
       - uses: actions/checkout@v7
 
@@ -90,7 +90,7 @@ jobs:
           $v = '${{ steps.ver.outputs.version }}'
           New-Item -ItemType Directory -Force out/JsonVisualizer | Out-Null
           Copy-Item src-tauri/target/release/json-visualizer.exe "out/JsonVisualizer/Json Visualizer.exe"
-          (Get-Content packaging/LEEME.txt -Raw -Encoding utf8).Replace('{{VERSION}}', $v) | Set-Content out/JsonVisualizer/LEEME.txt -NoNewline -Encoding utf8
+          (Get-Content packaging/README.txt -Raw -Encoding utf8).Replace('{{VERSION}}', $v) | Set-Content out/JsonVisualizer/README.txt -NoNewline -Encoding utf8
           $zip = "JsonVisualizer-$v-portable-win64.zip"
           Compress-Archive -Path out/JsonVisualizer -DestinationPath "out/$zip" -Force
           "zip=out/$zip" >> $env:GITHUB_OUTPUT
