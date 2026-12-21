@@ -1,5 +1,5 @@
-// Rijndael block cipher: AES (FIPS-197, 16-byte block) and Rijndael with a 32-byte block
-// (RijndaelManaged with BlockSize = 256, still used by older Unity/Mono games).
+// Rijndael block cipher: AES (FIPS-197, 16-byte block) and Rijndael with a 24 or 32-byte block
+// (RijndaelManaged with BlockSize = 192 / 256, still used by older Unity/Mono games).
 // Keys of 16, 24 or 32 bytes. Modes and padding live in block.ts; GCM uses WebCrypto.
 import type { BlockCipher } from './block';
 
@@ -22,14 +22,15 @@ for (let x = 0; x < 256; x++) {
   SBOX[x] = inv ^ rot(inv, 1) ^ rot(inv, 2) ^ rot(inv, 3) ^ rot(inv, 4) ^ 0x63;
 }
 for (let i = 0; i < 256; i++) INV[SBOX[i]] = i;
-// InvMixColumns multipliers as tables: decryption is the hot loop of the key search
+// MixColumns multipliers as tables: encryption (stream modes) and decryption are the hot loops of the key search
 const M9 = new Uint8Array(256), M11 = new Uint8Array(256), M13 = new Uint8Array(256), M14 = new Uint8Array(256);
-for (let i = 0; i < 256; i++) { M9[i] = mul(i, 9); M11[i] = mul(i, 11); M13[i] = mul(i, 13); M14[i] = mul(i, 14); }
+const X2 = new Uint8Array(256);
+for (let i = 0; i < 256; i++) { M9[i] = mul(i, 9); M11[i] = mul(i, 11); M13[i] = mul(i, 13); M14[i] = mul(i, 14); X2[i] = xtime(i); }
 const RCON: number[] = [];
 for (let r = 1, k = 0; k < 30; k++, r = xtime(r)) RCON.push(r);
 
-/** Rijndael with `nb` columns (4 = AES, 8 = 256-bit block). */
-function rijndael(key: Uint8Array, nb: 4 | 8): BlockCipher {
+/** Rijndael with `nb` columns (4 = AES, 6 = 192-bit block, 8 = 256-bit block). */
+export function rijndael(key: Uint8Array, nb: 4 | 6 | 8): BlockCipher {
   const nk = key.length / 4;
   if (![4, 6, 8].includes(nk)) throw new Error('Rijndael key must be 16, 24 or 32 bytes');
   const rounds = Math.max(nk, nb) + 6;
@@ -49,26 +50,25 @@ function rijndael(key: Uint8Array, nb: 4 | 8): BlockCipher {
   }
   // row r moves left by SHIFT[r] columns (column-major state: byte c*4 + r)
   const SHIFT = nb === 8 ? [0, 1, 3, 4] : [0, 1, 2, 3];
+  // SubBytes and ShiftRows commute: both are done in one pass through these source indexes
+  const FWD = new Uint8Array(bs), BWD = new Uint8Array(bs);
+  for (let c = 0; c < nb; c++) for (let r = 0; r < 4; r++) {
+    FWD[c * 4 + r] = ((c + SHIFT[r]) % nb) * 4 + r;
+    BWD[c * 4 + r] = ((c - SHIFT[r] + nb) % nb) * 4 + r;
+  }
   const tmp = new Uint8Array(bs);
-  const shift = (s: Uint8Array, inv: boolean) => {
-    tmp.set(s);
-    for (let c = 0; c < nb; c++) for (let r = 1; r < 4; r++) {
-      const from = inv ? (c - SHIFT[r] + nb) % nb : (c + SHIFT[r]) % nb;
-      s[c * 4 + r] = tmp[from * 4 + r];
-    }
-  };
   const addRound = (s: Uint8Array, r: number) => { for (let i = 0; i < bs; i++) s[i] ^= w[bs * r + i]; };
   return {
     size: bs,
     encrypt(s) {
       addRound(s, 0);
       for (let r = 1; r <= rounds; r++) {
-        for (let i = 0; i < bs; i++) s[i] = SBOX[s[i]];
-        shift(s, false);
+        tmp.set(s);
+        for (let i = 0; i < bs; i++) s[i] = SBOX[tmp[FWD[i]]];
         if (r !== rounds) {
           for (let c = 0; c < bs; c += 4) {
             const a0 = s[c], a1 = s[c + 1], a2 = s[c + 2], a3 = s[c + 3], x = a0 ^ a1 ^ a2 ^ a3;
-            s[c] ^= x ^ xtime(a0 ^ a1); s[c + 1] ^= x ^ xtime(a1 ^ a2); s[c + 2] ^= x ^ xtime(a2 ^ a3); s[c + 3] ^= x ^ xtime(a3 ^ a0);
+            s[c] ^= x ^ X2[a0 ^ a1]; s[c + 1] ^= x ^ X2[a1 ^ a2]; s[c + 2] ^= x ^ X2[a2 ^ a3]; s[c + 3] ^= x ^ X2[a3 ^ a0];
           }
         }
         addRound(s, r);
@@ -77,8 +77,8 @@ function rijndael(key: Uint8Array, nb: 4 | 8): BlockCipher {
     decrypt(s) {
       addRound(s, rounds);
       for (let r = rounds - 1; r >= 0; r--) {
-        shift(s, true);
-        for (let i = 0; i < bs; i++) s[i] = INV[s[i]];
+        tmp.set(s);
+        for (let i = 0; i < bs; i++) s[i] = INV[tmp[BWD[i]]];
         addRound(s, r);
         if (r !== 0) {
           for (let c = 0; c < bs; c += 4) {
@@ -98,3 +98,5 @@ function rijndael(key: Uint8Array, nb: 4 | 8): BlockCipher {
 export const aes = (key: Uint8Array) => rijndael(key, 4);
 /** Rijndael with a 256-bit block (RijndaelManaged BlockSize = 256). */
 export const rijndael256 = (key: Uint8Array) => rijndael(key, 8);
+/** Rijndael with a 192-bit block (RijndaelManaged BlockSize = 192). */
+export const rijndael192 = (key: Uint8Array) => rijndael(key, 6);

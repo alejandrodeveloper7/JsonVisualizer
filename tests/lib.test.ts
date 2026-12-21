@@ -4,6 +4,8 @@ import { toJsonLiteral, inferJsonLiteral, etypeOf, isNumberText } from '../src/l
 import { fmtBytes, baseName, ellipsis, withExt } from '../src/lib/format';
 import { T_STR, T_NUM, T_TRUE, T_NULL, T_ARR, T_OBJ, isContainer } from '../src/core/parser';
 import type { PathSeg } from '../src/core/types';
+import { cipherLabel, layerLabel, keyFormLabel, describeCipher } from '../src/lib/cipherText';
+import { translate } from '../src/lib/i18n';
 
 // paths
 const p1: PathSeg[] = [{ k: 'player' }, { k: 'inventory' }, { i: 3 }, { k: 'id' }];
@@ -38,5 +40,15 @@ eq([fmtBytes(512), fmtBytes(2048), fmtBytes(5 * 1024 * 1024), fmtBytes(3 * 1024 
 eq([baseName('C:\\a\\b.json'), baseName('/x/y.sav'), baseName('z')], ['b.json', 'y.sav', 'z'], 'baseName');
 eq([withExt('C:\\saves.v2\\slot1.dat', '.json'), withExt('save', '.json'), withExt('a.b.sav', '.json')], ['C:\\saves.v2\\slot1.json', 'save.json', 'a.b.json'], 'withExt');
 eq([ellipsis('abc', 5), ellipsis('abcdefgh', 5)], ['abc', 'abcde…'], 'ellipsis');
+
+// cipher names
+const tes = (k: string, v?: Record<string, string | number>) => translate('es', k, v);
+eq([cipherLabel('bf-cfb8', tes), cipherLabel('aes-gcm', tes), cipherLabel('xxtea', tes), cipherLabel('tdes-cbc', tes)], ['Blowfish-CFB-8', 'AES-GCM', 'XXTEA', 'TripleDES/DES-CBC'], 'cipherLabel');
+eq([layerLabel('r256-ctr', tes), layerLabel('gzip', tes), layerLabel('rc4', tes)], ['Rijndael-256-CTR', 'gzip', 'RC4'], 'layerLabel: ciphers and other layers');
+eq([keyFormLabel('sha256:16', tes), keyFormLabel('pbkdf2-sha512-10000', tes), keyFormLabel('pdb-sha1-100-mono', tes), keyFormLabel('utf16', tes)],
+  ['SHA-256 de la clave (primeros 16 bytes)', 'PBKDF2 (SHA512, 10000)', 'PasswordDeriveBytes (SHA1, 100, Mono)', 'clave como texto UTF-16'], 'keyFormLabel');
+eq(describeCipher({ mode: 'aes-cbc', keyForm: 'text', ivSource: 'prefix', padding: 'ansix923', mac: 'unknown-sha256' }, (k, v) => translate('en', k, v)),
+  'AES-CBC · key as text · IV at the start of the file · ANSI X.923 padding · HMAC-SHA-256 (key not found)', 'describeCipher');
+eq(describeCipher({ mode: 'rc4', keyForm: 'md5', ivSource: 'none', padding: 'none', mac: null }, tes), 'RC4 · MD5 de la clave', 'describeCipher without IV or padding');
 
 done();
