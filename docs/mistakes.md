@@ -93,3 +93,9 @@ Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes 
 - **Causa:** `msgpackPrefixOk` daba por buena una cabecera bin16/bin32 que se salía de los 2 KB mirados; el 2 % de los candidatos llegaba a descifrar el archivo entero, y en CFB-8 eso es un cifrado de bloque por byte. Además, AES cifraba con `xtime` calculado en cada paso (los modos de flujo usan el cifrado, no el descifrado).
 - **Arreglo:** el valor largo debe caber en el archivo y la comprobación continúa tras él con `modeDecryptAt`; tablas para `MixColumns` y `ShiftRows` junto con `SubBytes`.
 - **Regla:** mide la clave errónea por modo (`algo`/`mode` en `UnlockInput`): un filtro que deja pasar poco puede seguir costando mucho si lo que viene detrás es caro.
+
+## E-018 · Las pruebas con vectores de .NET fallaban solo en el CI de Windows — 2026-12-21
+- **Qué pasó:** `ciphers.test.ts` pasaba en Linux y fallaba en GitHub Actions ("plaintext is the original save").
+- **Causa:** los vectores se generaron con `save.json` en LF, y el checkout de Windows lo convierte a CRLF (`core.autocrlf`).
+- **Arreglo:** la prueba normaliza a LF el archivo antes de compararlo.
+- **Regla:** una prueba que compara bytes con un fixture de texto debe normalizar los saltos de línea (o usar un fixture binario).
