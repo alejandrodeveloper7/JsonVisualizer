@@ -2,7 +2,9 @@
 import { Doc } from './doc';
 import { detect, Detection } from './detect';
 import { unlockDetection } from './unlock';
-import type { UnlockInput } from './types';
+import type { UnlockInput, DocInfo, SchemaFail } from './types';
+import { parseSchema, SchemaError } from './schema';
+import { decodeSchemaCodec } from './codec';
 
 let doc: Doc | null = null;
 /** What open() detected, kept so that unlock() can retry the same bytes with a key. */
@@ -26,6 +28,28 @@ const api: Record<string, (...a: any[]) => any> = {
     if (!u) return null;
     const d = new Doc();
     d.load(opened.name, opened.size, u.det);
+    doc = d;
+    return d.info();
+  },
+  /** Reads the opened binary with a BinaryWriter schema: the document, or where the schema stops fitting. */
+  readSchema(text: string): { info?: DocInfo; fail?: SchemaFail } | null {
+    if (!opened) return null;
+    try {
+      const c = decodeSchemaCodec(parseSchema(text), opened.det.payload);
+      const d = new Doc();
+      d.load(opened.name, opened.size, { layers: [...opened.det.layers, { type: 'schema', codec: c.params }], payload: c.json, kind: 'json' });
+      doc = d;
+      return { info: d.info() };
+    } catch (e) {
+      if (!(e instanceof SchemaError)) throw e;
+      return { fail: { code: e.code, line: e.line, path: e.path, offset: e.offset, extra: e.extra } };
+    }
+  },
+  /** Back to the file as detected on open (to change the schema). */
+  reopen() {
+    if (!opened) return null;
+    const d = new Doc();
+    d.load(opened.name, opened.size, opened.det);
     doc = d;
     return d.info();
   },

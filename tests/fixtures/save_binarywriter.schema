@@ -1,0 +1,24 @@
+# Save escrito con BinaryWriter (ver tests/binarywriter-gen)
+version: int32
+playerName: string
+hp: float
+speed: float
+money: double
+alive: bool
+bigNumber: int64
+price: decimal
+currency: char
+position: float[3]
+items: Item[]
+flags: byte[uint16]
+thumb: byte[]
+nscores: int32
+scores: int32[nscores]
+tags: string[7bit]
+rest: byte[*]
+
+struct Item {
+  id: int32
+  name: string
+  qty: short
+}
