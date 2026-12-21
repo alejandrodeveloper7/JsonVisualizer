@@ -20,6 +20,13 @@ Qué hace
 - Saves cifrados: si conoces la clave del juego, escríbela en la pantalla del archivo cifrado. Se prueban solos AES-CBC, ECB, GCM y XOR (clave como texto, hex, Base64, SHA-256 o contraseña con PBKDF2 + sal). Al guardar se vuelve a cifrar igual. La clave no se guarda.
 - Saves binarios: MessagePack y plist binario se abren como árbol, se editan y se guardan en su mismo formato. Los bytes se ven como {"$binary": ...} y las fechas como {"$date": ...}.
 - BinaryFormatter (.NET) se abre como árbol solo para leer, sin ejecutar nada del archivo. El botón "Exportar JSON" lo guarda como .json normal.
+- Saves de BinaryWriter (binario sin formato): en la vista hexadecimal escribe los campos en orden en "Leer con un esquema", por ejemplo:
+    version: int
+    playerName: string
+    position: float[3]
+    items: Item[]
+    struct Item { id: int  name: string }
+  Si no encaja, te dice en qué campo y en qué byte. Se puede editar y guardar, y el esquema se recuerda para ese archivo. La ayuda completa está bajo el formulario.
 - Otros binarios se ven en hexadecimal.
 - Modo claro u oscuro y español o inglés: botones arriba a la derecha.
 

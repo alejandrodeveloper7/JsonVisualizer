@@ -63,3 +63,9 @@ Cada entrada: qué pasó → causa → arreglo → cómo evitarlo. Léelo antes 
 - **Causa:** `plausibleHead()` descarta en dos bloques los esquemas cuyo principio no parece un formato conocido, y solo conocía texto, gzip, zlib y BinaryFormatter. El primer byte de un MessagePack (`0x80`–`0x9f`) parece ruido.
 - **Arreglo:** `plausibleHead()` acepta también `bplist` y los primeros bytes de mapa/array de MessagePack; `crypto.test.ts` abre un MessagePack y un BinaryFormatter cifrados.
 - **Regla:** cada formato nuevo que `detect()` reconoce se añade también a `plausibleHead()` y se prueba cifrado.
+
+## E-013 · `useStoredState` perdía el valor si el componente se desmontaba justo después — 2026-12-21
+- **Qué pasó:** al leer un archivo con esquema, el esquema no quedaba recordado: `SchemaPanel` guardaba y, en la misma acción, la app cambiaba a la vista de árbol y desmontaba el panel.
+- **Causa:** el hook escribía en `localStorage` en un `useEffect`, que no llega a ejecutarse si el componente se desmonta en ese mismo render. Pasar la escritura al *updater* de `setState` tampoco sirve: React no lo ejecuta si el componente ya no se va a renderizar.
+- **Arreglo:** `useStoredState` calcula el valor nuevo con un `ref` y lo escribe en el momento de llamar al setter.
+- **Regla:** lo que tiene que persistir no puede depender de un efecto ni de un render posterior del componente que lo pide.

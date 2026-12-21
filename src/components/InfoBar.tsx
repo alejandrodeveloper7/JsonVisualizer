@@ -5,7 +5,7 @@ import { Icon, I } from './Icon';
 import { describeCipher } from './UnlockPanel';
 
 /** Detected format pipeline (Base64 → gzip → JSON) and the errors/warnings chip. */
-export function InfoBar({ info, onToggleIssues }: { info: DocInfo; onToggleIssues: () => void }) {
+export function InfoBar({ info, onToggleIssues, onChangeSchema }: { info: DocInfo; onToggleIssues: () => void; onChangeSchema: () => void }) {
   const t = useT();
   const pipeline = useMemo(() => [...info.layers.map(l => t('l_' + l.replace('-', '_'))), t('k_' + info.kind)], [info, t]);
   const err = info.error;
@@ -19,6 +19,9 @@ export function InfoBar({ info, onToggleIssues }: { info: DocInfo; onToggleIssue
               title={info.cipher && info.layers[k] === info.cipher.mode ? describeCipher(info.cipher, t) : undefined}>{p}</span>
           </span>
         ))}
+        {info.layers.includes('schema') && (
+          <button className="btn small" onClick={onChangeSchema} disabled={info.dirty} title={info.dirty ? t('schema_change_dirty') : undefined}>{t('schema_change')}</button>
+        )}
       </span>
       {info.kind === 'json' && (
         <button className={'issuechip ' + (err ? 'bad' : info.warningCount ? 'warn' : 'good')} onClick={onToggleIssues}>

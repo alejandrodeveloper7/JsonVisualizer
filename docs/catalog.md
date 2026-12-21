@@ -49,7 +49,7 @@ APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBK
 ## Módulos y API pública
 
 ### `src/core/`
-- **`types.ts`**: `CipherMode`, `CIPHER_MODES` (único valor del archivo), `CipherInfo`, `UnlockInput`, `PathSeg`, `Row`, `NodeDetail`, `DocInfo`, `EditOp`, `SearchOpts`, `SearchResult`, `Cell`, `TableInfo`, `TableRow`, `Issue`. Contrato entre worker y UI: todo tipo que cruce `rpc` va aquí.
+- **`types.ts`**: `CipherMode`, `CIPHER_MODES` (único valor del archivo), `CipherInfo`, `UnlockInput`, `SchemaFail`, `PathSeg`, `Row`, `NodeDetail`, `DocInfo`, `EditOp`, `SearchOpts`, `SearchResult`, `Cell`, `TableInfo`, `TableRow`, `Issue`. Contrato entre worker y UI: todo tipo que cruce `rpc` va aquí.
 - **`parser.ts`**: `T_NULL…T_OBJ`, `isContainer`, `parse`, `computeLineStarts`, `lineOf`, `colOf`, `decodeRaw`, `decodeStringToken`, `quoteJson`.
 - **`aes.ts`**: `aesKey`, `aesEncryptBlocks`, `aesDecryptBlocks` (`iv` null = ECB), `pkcs7Pad`, `pkcs7Unpad`.
 - **`cipher.ts`**: `CipherParams`, `IvSource`, `Padding`, `decryptWith`, `encryptWith`, `splitIv`.
@@ -57,10 +57,11 @@ APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBK
 - **`detect.ts`**: `LayerType` (incluye los modos de cifrado y los códecs), `Layer.cipher`, `Layer.codec`, `PayloadKind`, `Detection`, `detect`, `reapply`, `gzip`/`gunzip`, `deflate`/`inflate`, `encodeUtf16`.
 - **`base64.ts`**: `looksLikeBase64`, `decodeBase64` (null si no es Base64), `encodeBase64`, `toBase64` (a string), `fromBase64` (de string; lanza `err_codec_base64`).
 - **`jval.ts`**: `JVal` (`JNum` guarda el literal, `JObj` los miembros en orden), `num`, `obj`, `isNum`, `isObj`, `isFloatLit`, `intLit`, `floatLit` (forma corta, float32 incluido), `floatOf`, `intOf` (bigint), `tagged` (objetos `{"$binary": …}`), `writeJson`, `readJson` (con `parse()`), `ByteWriter`, `ByteReader`.
-- **`codec.ts`**: `CodecType` (`msgpack`, `bplist`, `nrbf`), `CodecParams` (`f32`, `readOnly`), `decodeCodec(kind, bytes)` (null si no decodifica), `encodeCodec(params, json)` (lanza `err_codec_*`).
+- **`codec.ts`**: `CodecType` (`msgpack`, `bplist`, `nrbf`, `schema`), `CodecParams` (`f32`, `readOnly`, `schema`), `decodeCodec(kind, bytes)` (null si no decodifica), `decodeSchemaCodec(schema, bytes)` (lanza `SchemaError`), `encodeCodec(params, json)` (lanza `err_codec_*`).
+- **`schema.ts`**: `parseSchema(text)` → `Schema` (`Field`, `Count`), `decodeWithSchema`, `encodeWithSchema` (los campos de longitud se reescriben con la longitud real de su array), `SchemaError` (`code`, `line`, `path`, `offset`, `extra`). Decimal de .NET (16 bytes) incluido.
 - **`msgpack.ts`**: `decodeMsgpack`, `encodeMsgpack`. **`bplist.ts`**: `decodeBplist`, `encodeBplist`. **`nrbf.ts`**: `decodeNrbf` (solo lectura; `List<T>` y `Dictionary<K,V>` aplanados).
 - **`doc.ts`** (`Doc`): `load`, `children`, `keyOf`, `isTable`, `rows`, `row`, `indexOfId`, `toggle`, `expandAll`, `reveal`, `path`, `detail`, `rawText`, `prettyText`, `resolveRef`, `search`, `tableInfo`, `tableRows`, `lines`, `fullText`, `hexRows`, `serialize`, `validateValue`, `apply`, `doUndo`, `doRedo`, `output(plain?)` (`plain`: solo el JSON, para exportar), `readOnly()` (clave i18n si el formato es de solo lectura), `info`. Internos útiles: `shortTypeName` (`$type` → nombre corto), `spliceBytes` (función del módulo), `skipWsComments`, `splice`/`doSplice`, `commitStructure` (tras cada reparse).
-- **`worker.ts`**: tabla `api` de métodos expuestos; `formatText` crea un `Doc` temporal para formatear texto suelto.
+- **`worker.ts`**: tabla `api` de métodos expuestos; `readSchema(text)` (lee el archivo abierto con un esquema: `{ info }` o `{ fail }`), `reopen()` (vuelve a la detección original); `formatText` crea un `Doc` temporal para formatear texto suelto.
 
 ### `src/lib/`
 - **`rpc.ts`**: objeto `core` con un método por cada entrada de `api`.
@@ -88,6 +89,7 @@ APIs del navegador en las que se apoya el núcleo: `crypto.subtle` (AES-GCM, PBK
 | `Highlight` | Resalta coincidencias de búsqueda en un texto |
 | `Modal`, `ConfirmModal`, `JsonEditModal` | Diálogos; `JsonEditModal` valida JSON en vivo |
 | `UnlockPanel` (+ `describeCipher`) | Formulario de clave de los archivos cifrados y texto del esquema usado |
+| `SchemaPanel` | Formulario del esquema BinaryWriter en la vista Hex; recuerda el esquema por nombre de archivo (`jv.schemas`) y lo aplica al abrir. Los formularios de la vista Hex comparten la clase CSS `.hexform` |
 | `HexView`, `IssuesPanel`, `ContextMenu` (`Misc.tsx`) | Vista hex, lista de errores/avisos, menú contextual (`MenuItem`) |
 | `Icon` (`Icon.tsx`) | `Icon` + diccionario de trazos `I` |
 | `StatusBar`, `InfoBar`, `SearchBox`, `Welcome` | Barra inferior, barra de formato/errores, buscador, pantalla inicial |
@@ -123,6 +125,7 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 | Comprimir / descomprimir | `gzip`, `gunzip`, `deflate`, `inflate` | `core/detect.ts` |
 | Base64 | `encodeBase64`, `decodeBase64`, `toBase64`, `fromBase64`, `looksLikeBase64` | `core/base64.ts` |
 | UTF-16 | `encodeUtf16` | `core/detect.ts` |
+| Leer un binario sin formato propio | un esquema: `parseSchema` + `decodeSchemaCodec` | `core/schema.ts`, `core/codec.ts` |
 | Leer o escribir binario con límites | `ByteReader`, `ByteWriter` | `core/jval.ts` |
 | Número JSON ⇄ entero de 64 bits / float | `intLit`, `floatLit`, `intOf`, `floatOf`, `isFloatLit` | `core/jval.ts` |
 | Árbol JSON genérico desde/hacia texto | `readJson`, `writeJson` | `core/jval.ts` |
@@ -138,10 +141,12 @@ Comandos: `read_file(path)`, `write_file(request)` (cuerpo crudo + cabeceras `pa
 | `tests/core.test.ts` | Núcleo: parser, errores, edición, capas, deshacer/rehacer, detección | `npm test` |
 | `tests/crypto.test.ts` | Cifrado: vectores FIPS-197, y saves hechos como en C# (CBC+IV+Base64, Rfc2898, ECB+SHA-256, GCM, gzip dentro, XOR, IV fijo con relleno a ceros, clave errónea, MessagePack y BinaryFormatter cifrados) con ida y vuelta | `npm test` |
 | `tests/codec.test.ts` | Códecs: MessagePack (ida y vuelta idéntica, float32, enteros de 64 bits, `$map`, dentro de gzip+Base64), plist binario, BinaryFormatter contra el JSON esperado, solo lectura, exportar, fuzzing de archivos dañados | `npm test` |
+| `tests/schema.test.ts` | Esquemas BinaryWriter: lenguaje y errores con línea, save real de .NET 8 idéntico byte a byte, edición con longitudes sincronizadas, valores fuera de rango, errores de lectura con ruta y byte, gzip alrededor, fuzzing | `npm test` |
 | `tests/lib.test.ts` | Utilidades: rutas, literales JSON, formato | `npm test` |
 | `tests/perf.ts` + `tests/gen.cjs` | Rendimiento con un archivo generado (400.000 jugadores ≈ 114 MB) | `npm run perf` |
-| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto, save cifrado, formatos binarios (`--big`: 114 MB) | `npm run test:ui` |
-| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (clave `MySecretKey12345`), `save.msgpack`, `intkeys.msgpack`, `prefs.plist` (hechos con Python `msgpack`/`plistlib`), `save.nrbf` y `collections.nrbf` + su `.expected.json` (hechos con .NET 8) | — |
+| `tests/ui/run.py` | Interfaz con Playwright: editar y guardar, capas y binario, archivo roto, save cifrado, formatos binarios, esquema BinaryWriter (`--big`: 114 MB) | `npm run test:ui` |
+| `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (clave `MySecretKey12345`), `save.msgpack`, `intkeys.msgpack`, `prefs.plist` (hechos con Python `msgpack`/`plistlib`), `save.nrbf` y `collections.nrbf` + su `.expected.json` (hechos con .NET 8), `save_binarywriter.dat` + `save_binarywriter.schema` (BinaryWriter de .NET 8) | — |
+| `tests/binarywriter-gen/` | Programa C# que genera `save_binarywriter.dat`: `dotnet run -- tests/fixtures` | — |
 | `tests/nrbf-gen/` | Programa C# (.NET 8, BinaryFormatter activado a propósito) que genera los `.nrbf` de prueba: `dotnet run -- tests/fixtures`. Solo para regenerarlos, no forma parte de la app ni del CI | — |
 | `scripts/test.mjs`, `scripts/perf.mjs` | Lanzadores de las pruebas con esbuild | — |
 | `scripts/build-windows-cross.sh` | Compilación cruzada del `.exe` desde Linux (MinGW; necesita `WebView2Loader.dll` al lado) | — |

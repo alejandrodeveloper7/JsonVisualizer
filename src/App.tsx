@@ -103,6 +103,7 @@ export default function App() {
   }, [askUnsaved]);
 
   /** A newly opened (or just decrypted) document: reset selection, search and view. */
+  const [editSchema, setEditSchema] = useState(false);
   const showDoc = useCallback((ni: DocInfo) => {
     setResults(null); setQ('');
     setSel({ id: 0, idx: 0 });
@@ -115,6 +116,7 @@ export default function App() {
 
   const loadFile = useCallback(async (f: host.OpenedFile) => {
     setLoading(true);
+    setEditSchema(false);
     try {
       const ni = await core.open(f.name, f.bytes);
       setPath(f.path);
@@ -129,6 +131,12 @@ export default function App() {
     showDoc(ni);
     if (ni.cipher) showToast(t('unlock_ok', { m: describeCipher(ni.cipher, t) }));
   }, [showDoc, showToast, t]);
+
+  /** Back to the hex view of a file read with a schema, to change the schema. */
+  const changeSchema = useCallback(async () => {
+    const ni = await core.reopen();
+    if (ni) { setEditSchema(true); showDoc(ni); }
+  }, [showDoc]);
 
   const openPath = useCallback((p: string) => guardDirty(async () => {
     try { await loadFile(await host.readPath(p)); }
@@ -171,7 +179,7 @@ export default function App() {
     } catch (e) {
       // binary formats refuse to save some JSON (syntax error, bad Base64…): explain which
       const msg = String((e as Error)?.message || e);
-      const m = /err_codec_([a-z]+)(?::(\d+))?/.exec(msg);
+      const m = /err_codec_([a-z]+)(?::([^\n]*))?/.exec(msg);
       showToast(t('save_failed', { e: m ? t('err_codec_' + m[1], { l: m[2] || '' }) : msg }));
     }
   }, [info, path, applyInfo, showToast, t, addRecent]);
@@ -422,7 +430,7 @@ export default function App() {
           </div>
         </header>
 
-        {info && <InfoBar info={info} onToggleIssues={() => setShowIssues(x => !x)} />}
+        {info && <InfoBar info={info} onToggleIssues={() => setShowIssues(x => !x)} onChangeSchema={changeSchema} />}
         {info?.error && view === 'tree' && <div className="banner bad">{t('partial_tree', { l: info.error.line })} <button className="btn small" onClick={() => gotoIssue(info.error!)}>{t('goto')}</button></div>}
 
         <main className="main">
@@ -440,7 +448,7 @@ export default function App() {
                     onSelect={(id) => setSel(s => ({ id, idx: s.idx }))} onOpenInTree={goTo} onEdit={edit} />
                 )}
                 {view === 'text' && isJson && <TextView ref={textv} info={info} onApplyText={applyText} onDirty={setTextDirty} />}
-                {view === 'hex' && <HexView info={info} onUnlocked={onUnlocked} />}
+                {view === 'hex' && <HexView info={info} onUnlocked={onUnlocked} editSchema={editSchema} />}
                 {loading && <div className="loading-overlay">{t('loading')}</div>}
               </div>
               {isJson && view !== 'text' && (

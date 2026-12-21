@@ -29,7 +29,7 @@ export function UnlockPanel({ onUnlocked }: { onUnlocked: (info: DocInfo) => voi
     } finally { setBusy(false); }
   };
   return (
-    <form className="unlock" onSubmit={(e) => { e.preventDefault(); go(); }}>
+    <form className="hexform unlock" onSubmit={(e) => { e.preventDefault(); go(); }}>
       <h3>{t('unlock_title')}</h3>
       <p className="hint">{t('unlock_hint')}</p>
       <div className="row">

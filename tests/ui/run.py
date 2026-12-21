@@ -169,7 +169,33 @@ async def binary_formats(app: App):
     check(d.suggested_filename == 'save.json' and data['playerName'] == 'Aria' and data['equipped'] == {'$ref': '7'}, f'exported {d.suggested_filename} as JSON')
     await app.shot('nrbf_readonly')
 
-SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats)]
+async def binarywriter_schema(app: App):
+    """Unknown binary + BinaryWriter schema: error with the offset, then the right schema opens it, edit, save, change schema."""
+    await app.start()
+    await app.open(FIX / 'save_binarywriter.dat', wait='.schema textarea')
+    await app.pg.fill('.schema textarea', 'version: int32\nplayerName: string')
+    await app.pg.click('.schema button[type=submit]')
+    await app.pg.wait_for_selector('.schema .err')
+    err = await app.pg.locator('.schema .err').inner_text()
+    check('17' in err and '132' in err, f'short schema says what is left over ({err.strip()})')
+    await app.shot('schema_error')
+    await app.pg.fill('.schema textarea', (FIX / 'save_binarywriter.schema').read_text())
+    await app.pg.keyboard.press('Control+Enter')
+    await app.pg.wait_for_selector('.trow:has-text("playerName")')
+    check(await app.pg.locator('.pipeline .layer:has-text("BinaryWriter")').count() == 1, 'pipeline shows the schema layer')
+    await app.pg.click('.trow:has-text("version")'); await app.pg.wait_for_timeout(200)
+    await app.pg.fill('.detail input.inp >> nth=1', '7'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(300)
+    raw = await app.save_download('/tmp/jv-out.dat')
+    orig = (FIX / 'save_binarywriter.dat').read_bytes()
+    check(raw[:4] == b'\x07\x00\x00\x00' and raw[4:] == orig[4:], 'saved as BinaryWriter data with version = 7')
+    await app.shot('schema_tree')
+    await app.pg.click('.infobar button:has-text("Cambiar esquema")')
+    await app.pg.wait_for_selector('.schema textarea')
+    check('struct Item' in await app.pg.input_value('.schema textarea'), 'change schema shows the remembered schema without re-reading')
+    await app.open(FIX / 'save_binarywriter.dat', wait='.trow:has-text("playerName")')
+    check(True, 'remembered schema is applied when the file is opened again')
+
+SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats), ('binarywriter_schema', 'es', binarywriter_schema)]
 
 # ---------------- runner ----------------
 

@@ -4,11 +4,15 @@ import type { DocInfo, Issue } from '../core/types';
 import { VirtualList } from './VirtualList';
 import { useT } from '../lib/i18n';
 import { UnlockPanel } from './UnlockPanel';
+import { SchemaPanel } from './SchemaPanel';
 
 /** Kinds that may be an encrypted save, so the key form is offered. */
 const MAY_BE_ENCRYPTED = new Set(['encrypted', 'binary', 'text']);
+/** Binary kinds that may be a BinaryWriter save, so the schema form is offered. */
+const MAY_HAVE_SCHEMA = new Set(['binary', 'encrypted', 'messagepack', 'binaryformatter', 'bplist']);
 
-export function HexView({ info, onUnlocked }: { info: DocInfo; onUnlocked: (info: DocInfo) => void }) {
+/** `editSchema`: the user came back to change the schema, so a remembered one is shown but not run again. */
+export function HexView({ info, onUnlocked, editSchema = false }: { info: DocInfo; onUnlocked: (info: DocInfo) => void; editSchema?: boolean }) {
   const t = useT();
   const msgKey = info.kind === 'binaryformatter' ? 'unsupported_binaryformatter' : info.kind === 'encrypted' ? 'unsupported_encrypted' : 'unsupported_generic';
   return (
@@ -16,7 +20,10 @@ export function HexView({ info, onUnlocked }: { info: DocInfo; onUnlocked: (info
       <div className="unsupported">
         <h2>{t('unsupported_title', { k: t('k_' + info.kind) })}</h2>
         <p>{t(msgKey)}</p>
-        {MAY_BE_ENCRYPTED.has(info.kind) && <UnlockPanel onUnlocked={onUnlocked} />}
+        <div className="hexforms">
+          {MAY_BE_ENCRYPTED.has(info.kind) && <UnlockPanel onUnlocked={onUnlocked} />}
+          {MAY_HAVE_SCHEMA.has(info.kind) && <SchemaPanel key={info.name + (editSchema ? ":edit" : "")} name={info.name} autoRun={!editSchema} onRead={onUnlocked} />}
+        </div>
       </div>
       <VirtualList className="hex" count={Math.ceil(info.payloadSize / 16)} rowHeight={20}
         render={(i, top) => <HexRow key={i} i={i} top={top} />} />
