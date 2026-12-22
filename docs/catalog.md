@@ -13,7 +13,7 @@ An inventory of everything the project uses and offers. **Check it before you cr
 | `vite`, `@vitejs/plugin-react` | ^6.4 / ^4.7 | Dev server and build (port 1420) |
 | `typescript` | ^7.1 | Types (`npm run build` runs `tsc --noEmit`) |
 | `@tauri-apps/cli` | ^2.13 | `npm run tauri dev/build` |
-| `esbuild` | ^0.25 | Bundles the tests for Node (`scripts/test.mjs`, `scripts/perf.mjs`) |
+| `esbuild` | ^0.25 | Bundles the tests for Node (`scripts/test.mjs`, `scripts/perf.mjs`, `scripts/samples.mjs`) |
 
 Outside `package.json`: Python 3 + `playwright` (pip) and Chrome for `tests/ui/run.py`.
 
@@ -163,10 +163,11 @@ Commands: `read_file(path)`, `write_file(request)` (raw body + `path`, `backup` 
 | `tests/binarywriter-gen/` | C# program that makes `save_binarywriter.dat`: `dotnet run -- tests/fixtures` | — |
 | `tests/nrbf-gen/` | C# program (.NET 8, BinaryFormatter enabled on purpose) that makes the test `.nrbf` files: `dotnet run -- tests/fixtures`. Only for regenerating them; not part of the app or the CI | — |
 | `scripts/test.mjs`, `scripts/perf.mjs` | Test launchers with esbuild | — |
+| `scripts/samples.ts` + `scripts/samples.mjs` | The 36 sample files of the release (JSON, binaries from `tests/fixtures/`, one save per cipher, big files from `tests/gen.cjs`) and their `README.txt` with the keys. Checks each one with the core: detection, layers, parse errors, opens with its key and not with a wrong one (ADR-036). A new feature worth trying by hand = one more `add()` / `cipher()` | `npm run samples [-- outDir]`; CI |
 | `scripts/build-windows-cross.sh` | Cross-compiles the `.exe` from Linux (MinGW; needs `WebView2Loader.dll` next to it) | — |
-| `.github/workflows/build-release.yml` | CI on Windows: typecheck, tests, MSVC build, `.exe` metadata, portable zip and Release | PRs and pushes to `main` |
+| `.github/workflows/build-release.yml` | CI on Windows: typecheck, tests, sample files, MSVC build, `.exe` metadata, portable zip, sample files zip and Release | PRs and pushes to `main` |
 | `packaging/README.txt` | README of the portable zip (`{{VERSION}}` is replaced) | — |
 
 A new `tests/<name>.test.ts` file joins `npm test` on its own; a new UI scenario is one more function in `SCENARIOS` in `tests/ui/run.py`.
 
-Test files for manual checks (outside the repo): `JsonVisualizer\Pruebas\01…36` + `LEEME_PRUEBAS.txt` (JSON, binaries and every cipher, with keys).
+Sample files for manual checks: `npm run samples`, and `JsonVisualizer-<version>-sample-files.zip` in every release.

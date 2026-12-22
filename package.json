@@ -1,7 +1,7 @@
 {
   "name": "json-visualizer",
   "private": true,
-  "version": "0.7.2",
+  "version": "0.7.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "test": "node scripts/test.mjs",
     "typecheck": "tsc --noEmit",
     "perf": "node scripts/perf.mjs",
+    "samples": "node scripts/samples.mjs",
     "test:ui": "python3 tests/ui/run.py"
   },
   "dependencies": {
