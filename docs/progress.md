@@ -8,7 +8,7 @@ _Last updated: 2026-12-22_
 
 **v0.7.2: Base64 saves that start with a digit are no longer taken for broken JSON (E-019).** **v0.7.1: English public-facing text.** All public-facing text in English (ADR-035): README, the zip's `README.txt` (was `LEEME.txt`), `.exe` description, `CLAUDE.md`, `docs/` and code comments. The UI is unchanged.
 
-Code on GitHub: `alejandrodeveloper7/JsonVisualizer`; every new version on `main` publishes its portable zip in Releases (ADR-016). The user's local copy is in `Json Visualizer\App`, with test files in `Json Visualizer\Pruebas`: 01–15 for phase 1 (`LEEME_PRUEBAS.txt`) and 16–36 for binaries and every cipher, with their keys (`LEEME_PRUEBAS_2.txt`).
+Code on GitHub: `alejandrodeveloper7/JsonVisualizer`; every new version on `main` publishes its portable zip in Releases (ADR-016). The user's local copy is in `JsonVisualizer\` (the portable zip), with 36 manual test files in `JsonVisualizer\Pruebas` (phase 1 JSON, binaries and every cipher) and their keys in `LEEME_PRUEBAS.txt`; a copy is in the project files (`json-visualizer/pruebas/`).
 
 ## Done
 

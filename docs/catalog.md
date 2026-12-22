@@ -169,4 +169,4 @@ Commands: `read_file(path)`, `write_file(request)` (raw body + `path`, `backup` 
 
 A new `tests/<name>.test.ts` file joins `npm test` on its own; a new UI scenario is one more function in `SCENARIOS` in `tests/ui/run.py`.
 
-Test files for manual checks (outside the repo): `Json Visualizer\Pruebas\01…15` + `LEEME_PRUEBAS.txt`, `16…36` + `LEEME_PRUEBAS_2.txt` (binaries and ciphers, with keys).
+Test files for manual checks (outside the repo): `JsonVisualizer\Pruebas\01…36` + `LEEME_PRUEBAS.txt` (JSON, binaries and every cipher, with keys).
