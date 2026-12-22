@@ -104,6 +104,13 @@ const txt = (d: Doc) => dec.decode(d.p.bytes);
   // random data that happens to start with '{' or '[' is still encrypted, not broken JSON
   for (const first of [0x7b, 0x5b, 0x3c]) { rnd[0] = first; eq((await detect(rnd)).kind, 'encrypted', 'entropy, starts with ' + String.fromCharCode(first)); }
   eq((await detect(enc.encode('<save><a>1</a></save>'))).kind, 'xml', 'xml still detected');
+  // Base64 that starts with a digit, '-' or '//' is not broken JSON (E-019)
+  for (const start of ['3ZgeAwBD', '-Zge_wBD', '//8AwBDU']) {
+    const s = start + 'UJIUXo0LiEPT/ay2Xwd0qs+g+sQtYiWffcx1n67uxSZz1npU4ZZo';
+    eq((await detect(enc.encode(s))).kind === 'json', false, 'base64 starting with ' + start[0] + ' is not JSON');
+  }
+  eq((await detect(enc.encode('12345'))).kind, 'json', 'a bare number is still JSON');
+  eq((await detect(enc.encode('-1.5e+10'))).kind, 'json', 'a negative number is still JSON');
   eq((await detect(enc.encode('{"a":"x\u0001y"}'))).kind, 'json', 'one stray control byte is still JSON');
   // shared splice: undo/redo restore the exact bytes
   {

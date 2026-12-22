@@ -99,3 +99,9 @@ Each entry: what happened → cause → fix → how to avoid it. Read it before 
 - **Cause:** the vectors were generated with `save.json` in LF, and the Windows checkout converts it to CRLF (`core.autocrlf`).
 - **Fix:** the test normalizes the file to LF before comparing.
 - **Rule:** a test that compares bytes against a text fixture must normalize line endings (or use a binary fixture).
+
+## E-019 · A Base64 save that starts with a digit opened as broken JSON, 2026-12-22
+- **What happened:** while preparing manual test files, `Base64(IV + AES(json))` starting with `9` was detected as JSON with an error on line 1, so the key panel was never offered.
+- **Cause:** `looksLikeJsonStart` treats any leading digit or `-` (and `//`) as JSON. Standard Base64 starts with a digit about one time in six.
+- **Fix:** if the text is all Base64 and is not a bare number (`isBareNumber`), it is not JSON; detection goes on to the Base64 and entropy checks. Fixed tests in `core.test.ts`.
+- **Rule:** format sniffing by the first byte must be tested with every first character the other formats can produce, not only the common ones (see E-009).

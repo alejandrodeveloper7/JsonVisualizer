@@ -54,12 +54,21 @@ function looksBinary(b: Uint8Array): boolean {
   return bad > Math.max(2, lim * 0.01);
 }
 
+/** Only number characters and whitespace in the first 64 KB, like a top-level JSON number. */
+function isBareNumber(b: Uint8Array): boolean {
+  const lim = Math.min(b.length, 1 << 16);
+  for (let i = 0; i < lim; i++) if (!/[0-9eE.+\-\s]/.test(String.fromCharCode(b[i]))) return false;
+  return true;
+}
+
 function looksLikeJsonStart(b: Uint8Array): boolean {
   const i = firstNonWs(b);
   if (i >= b.length) return false;
   // a leading '{' in random bytes is not JSON: allow a stray control byte, not binary noise
   if (looksBinary(b)) return false;
   const c = b[i];
+  // Base64 can start with a digit, '-' or '//': only a bare number is JSON then (E-019)
+  if ((c === 0x2d || c === 0x2f || (c >= 0x30 && c <= 0x39)) && looksLikeBase64(b) && !isBareNumber(b)) return false;
   // { [ " ' - digit t f n / (comment) N I
   if (c === 0x7b || c === 0x5b || c === 0x22 || c === 0x2d || (c >= 0x30 && c <= 0x39)) return true;
   if (c === 0x2f && (b[i + 1] === 0x2f || b[i + 1] === 0x2a)) return true;
