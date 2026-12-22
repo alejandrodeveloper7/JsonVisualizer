@@ -4,6 +4,8 @@ A portable Windows viewer and editor for JSON and save files, built for Unity de
 
 **Download:** get the latest `JsonVisualizer-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `Json Visualizer.exe`. There is nothing to install.
 
+**Sample files:** each release also has `JsonVisualizer-<version>-sample-files.zip`: 36 files to try every feature (broken JSON, big files, MessagePack, BinaryFormatter, one save per cipher…), with the keys in its `README.txt`.
+
 ## Features
 
 - **Big files:** a tolerant parser builds a compact index over the bytes, so a 114 MB file with 6.8 M nodes opens in about a second.
@@ -54,7 +56,7 @@ Read [`CLAUDE.md`](CLAUDE.md) before changing code. The project documentation li
 
 ## Releases
 
-Every push to `main` is built by GitHub Actions (`.github/workflows/build-release.yml`). If the version in `src-tauri/tauri.conf.json` has no tag yet, a Release is published with `JsonVisualizer-<version>-portable-win64.zip`.
+Every push to `main` is built by GitHub Actions (`.github/workflows/build-release.yml`). If the version in `src-tauri/tauri.conf.json` has no tag yet, a Release is published with `JsonVisualizer-<version>-portable-win64.zip` and `JsonVisualizer-<version>-sample-files.zip`.
 
 To ship a version, bump it in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` (they must match), then merge into `main`.
 
@@ -74,3 +76,4 @@ You can also try the interface in a browser with `npm run dev`. In the browser, 
 - `npm run typecheck`: strict TypeScript, with no dead code allowed.
 - `npm run test:ui`: the interface, with Playwright (`pip install playwright`). It starts Vite by itself. Add `-- --big` to include the 114 MB file.
 - `npm run perf`: core performance on a generated file.
+- `npm run samples`: writes the sample files to `out/samples` and checks each one with the core (CI does it on every build).

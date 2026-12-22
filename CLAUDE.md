@@ -36,7 +36,7 @@ This file is the entry point to the documentation harness. Read all of it before
 ## Commands
 
 - `npm install` · `npm run dev` (browser) · `npm run tauri dev` (native app)
-- `npm test`: core and utilities · `npm run typecheck` · `npm run test:ui`: UI with Playwright · `npm run perf`
+- `npm test`: core and utilities · `npm run typecheck` · `npm run test:ui`: UI with Playwright · `npm run perf` · `npm run samples`: sample files for the release
 - Build: `npm run tauri build -- --no-bundle` (Windows) or `scripts/build-windows-cross.sh` (from Linux)
 - Release: bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` and merge to `main`; GitHub Actions creates the Release (ADR-016). The release notes are built from PR titles, so write them in English.
 - Work on branches with PRs against `main`; CI builds and tests every PR.
