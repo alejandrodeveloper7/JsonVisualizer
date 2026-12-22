@@ -31,7 +31,7 @@ Browser APIs the core relies on: `crypto.subtle` (AES-GCM, PBKDF2, SHA, HMAC), `
 | System | Where | What it offers | Reuse it for |
 |---|---|---|---|
 | Tolerant parser | `core/parser.ts` → `parse(bytes)` | `Parsed` index in typed arrays, `Issue[]` with line/column | Any validation of JSON text (also single values: `Doc.validateValue`) |
-| Layer detection | `core/detect.ts` → `detect()`, `reapply()` | Removes and restores BOM, UTF-16, gzip, zlib, Base64; classifies the payload (`looksBinary` keeps encrypted data from being taken for text) | New layers |
+| Layer detection | `core/detect.ts` → `detect()`, `reapply()` | Removes and restores BOM, UTF-16, gzip, zlib, Base64; classifies the payload (`looksBinary` keeps encrypted data from being taken for text; `isBareNumber` keeps Base64 that starts with a digit from being taken for JSON) | New layers |
 | Binary codecs | `core/codec.ts` → `decodeCodec`, `encodeCodec`; `core/msgpack.ts`, `core/bplist.ts`, `core/nrbf.ts`; shared tree in `core/jval.ts` | MessagePack and binary plist ⇄ JSON (read and save), BinaryFormatter → JSON (read only, nothing is run). A `codec` layer at the end of `layers` | Any new self-describing binary format: a `decodeX`/`encodeX` to `JVal` and its case in `codec.ts` |
 | Encryption | `core/block.ts`, `core/aes.ts`, `core/des.ts`, `core/rc2.ts`, `core/blowfish.ts`, `core/stream.ts`, `core/md5.ts`, `core/kdf.ts`, `core/cipher.ts`, `core/unlock.ts`; display text in `lib/cipherText.ts` | Pure block ciphers (AES, Rijndael-192/256, DES/TripleDES, RC2, Blowfish) with ECB, CBC, CFB-8, CFB, OFB and CTR and the .NET paddings; AES-GCM with WebCrypto; RC4, XXTEA, XOR; hashes, PBKDF2 and PasswordDeriveBytes; HMAC at the end; finding the scheme from the key | A new block cipher: its `BlockCipher`, its entry in `BLOCK_SIZE`/`MAKE` in `cipher.ts`, in `BlockAlgo`/`CIPHER_ALGOS` in `types.ts` and in `BLOCK_ALGOS` in `unlock.ts`, and its `alg_*` name in i18n |
 | Document model | `core/doc.ts` → `class Doc` | Visible rows, expansion, search, tables, paths, Newtonsoft, editing by splice, undo/redo, serialization | Any operation on the open document |
@@ -169,4 +169,4 @@ Commands: `read_file(path)`, `write_file(request)` (raw body + `path`, `backup` 
 
 A new `tests/<name>.test.ts` file joins `npm test` on its own; a new UI scenario is one more function in `SCENARIOS` in `tests/ui/run.py`.
 
-Test files for manual checks (outside the repo): `Json Visualizer\Pruebas\01…15` + `LEEME_PRUEBAS.txt`.
+Test files for manual checks (outside the repo): `JsonVisualizer\Pruebas\01…36` + `LEEME_PRUEBAS.txt` (JSON, binaries and every cipher, with keys).
