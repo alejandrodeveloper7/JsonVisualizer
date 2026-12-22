@@ -5,3 +5,4 @@ src-tauri/gen/
 *.zip
 .DS_Store
 Thumbs.db
+out/
