@@ -179,3 +179,10 @@ Format: context → decision → reason → consequences. Decisions are never de
 - **Reason:** project rule: utility apps that can help other people have English names and text. The user asked for it.
 - **Alternatives:** bilingual docs (twice the upkeep, and they drift apart).
 - **Consequences:** Spanish sample strings in the tests (`ñandú`, `Héroe`) stay on purpose: they test non-ASCII text. The `es` dictionary in `i18n.ts` stays in Spanish.
+
+## ADR-036 · Sample files generated in CI and attached to every release (2026-12-22)
+- **Context:** the user wants the manual test files always at hand. They were made by hand once and lived only on the user's PC.
+- **Decision:** `scripts/samples.ts` (`npm run samples`) writes 36 sample files and a `README.txt` with their keys, and checks each one with the real core (detection, layers, parse errors, right key opens it, wrong key does not). CI runs it on every build and attaches `JsonVisualizer-<version>-sample-files.zip` to the release.
+- **Reason:** generated files cannot drift from the app: a change that breaks one fails CI. The big files (20 MB and 100 MB) would bloat the repo; generating them costs ~10 s.
+- **Alternatives:** committing the files to the repo (25 MB, and stale when formats change); putting them inside the portable zip (most users do not want 25 MB of test data next to the `.exe`).
+- **Consequences:** IVs are random, so the encrypted files differ on every release; the keys stay the same. Binary samples are copies of `tests/fixtures/`.
