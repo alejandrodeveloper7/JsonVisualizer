@@ -186,3 +186,10 @@ Format: context → decision → reason → consequences. Decisions are never de
 - **Reason:** generated files cannot drift from the app: a change that breaks one fails CI. The big files (20 MB and 100 MB) would bloat the repo; generating them costs ~10 s.
 - **Alternatives:** committing the files to the repo (25 MB, and stale when formats change); putting them inside the portable zip (most users do not want 25 MB of test data next to the `.exe`).
 - **Consequences:** IVs are random, so the encrypted files differ on every release; the keys stay the same. Binary samples are copies of `tests/fixtures/`.
+
+## ADR-037 · The HMAC key can be typed after opening, in the format bar (2026-12-23)
+- **Context:** a signed save opened with only the encryption key is read-only (ADR-029). The only way to edit it was to reopen the file and type the signature key in Salt, under Advanced options, before decrypting. The user tried sample 31 and could not find how.
+- **Decision:** while the file is `readonly_mac`, `InfoBar` shows a "HMAC signature key" field (`MacKeyForm`). `core.addMacKey(text)` runs `unlockDetection()` again with what the user typed to unlock plus that text as the salt, and only replaces the document if the signature verifies. The worker keeps the typed `UnlockInput` in memory while the file is open; it is cleared on the next `open()`.
+- **Reason:** the message already says the file is read-only because of the signature; the fix belongs next to it, not behind a collapsed section of a panel that is gone once the file opens.
+- **Alternatives:** keeping `UnlockPanel` open after unlocking (more clutter for every encrypted file); verifying only the MAC with the layer's derived key (needs the cipher input bytes, which `unlockDetection` already rebuilds); storing the key in the UI (breaks ADR-020).
+- **Consequences:** ADR-020 still holds: the key never leaves the worker and is never persisted. Nothing is lost on swap, because a read-only file has no edits.

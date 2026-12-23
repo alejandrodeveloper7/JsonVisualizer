@@ -196,7 +196,7 @@ async def binarywriter_schema(app: App):
     check(True, 'remembered schema is applied when the file is opened again')
 
 async def signed_save(app: App):
-    """AES-CBC + HMAC-SHA256: without the MAC key it opens read only; with it in the salt field it saves re-signed."""
+    """AES-CBC + HMAC-SHA256: without the MAC key it opens read only; the key from the bar or the salt field makes it editable and it saves re-signed."""
     await app.start()
     await app.open(FIX / 'save_aes_hmac.sav', wait='.unlock')
     await app.pg.fill('.unlock input.inp', 'MySecretKey12345'); await app.pg.keyboard.press('Enter')
@@ -205,6 +205,12 @@ async def signed_save(app: App):
     check(await app.pg.locator('.detail .readonly:has-text("HMAC")').count() == 1, 'unknown HMAC key: detail panel explains read only')
     check(await app.pg.locator('.tbtn:has-text("Exportar JSON")').count() == 1, 'Export JSON replaces Save')
     await app.shot('hmac_readonly')
+    # the signature key can be added afterwards, from the bar, without reopening the file
+    await app.pg.fill('.mackey input.inp', 'WrongMacKey'); await app.pg.keyboard.press('Enter'); await app.pg.wait_for_timeout(1500)
+    check(await app.pg.locator('.mackey').count() == 1, 'wrong HMAC key in the bar: still read only')
+    await app.pg.fill('.mackey input.inp', 'MacKey-2024'); await app.pg.keyboard.press('Enter')
+    await app.pg.wait_for_selector('.mackey', state='detached', timeout=20000); await app.pg.wait_for_timeout(300)
+    check(await app.pg.locator('.tbtn:has-text("Exportar JSON")').count() == 0, 'HMAC key from the bar: editable again')
     await app.open(FIX / 'save_aes_hmac.sav', wait='.unlock')
     await app.pg.fill('.unlock input.inp', 'MySecretKey12345')
     await app.pg.click('.unlock summary')
