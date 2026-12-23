@@ -68,7 +68,7 @@ Browser APIs the core relies on: `crypto.subtle` (AES-GCM, PBKDF2, SHA, HMAC), `
 - **`msgpack.ts`**: `decodeMsgpack`, `encodeMsgpack`; MessagePack-CSharp LZ4: `looksLikeMsgpackLz4`, `unwrapLz4` (Lz4BlockArray / Lz4Block), `wrapLz4`, `Lz4Mode`; `msgpackScan(b, total, st)` (could these bytes be MessagePack? Returns where to resume after a long bin/ext; counts bin bytes and string keys) and `msgpackPrefixOk(b, total)`; both are used by the `unlock.ts` filter.
 - **`lz4.ts`**: `lz4Decompress(src, outLen)` (LZ4 block, bounds-checked), `lz4Compress(src)` (greedy, valid LZ4). **`bplist.ts`**: `decodeBplist`, `encodeBplist`. **`nrbf.ts`**: `decodeNrbf` (read only; `List<T>` and `Dictionary<K,V>` flattened).
 - **`doc.ts`** (`Doc`): `load`, `children`, `keyOf`, `isTable`, `rows`, `row`, `indexOfId`, `toggle`, `expandAll`, `reveal`, `path`, `detail`, `rawText`, `prettyText`, `resolveRef`, `search`, `tableInfo`, `tableRows`, `lines`, `fullText`, `hexRows`, `serialize`, `validateValue`, `apply`, `doUndo`, `doRedo`, `output(plain?)` (`plain`: only the JSON, for export), `readOnly()` (an i18n key when the format is read only), `info`. Useful internals: `shortTypeName` (`$type` → short name), `spliceBytes` (module function), `skipWsComments`, `splice`/`doSplice`, `commitStructure` (after each reparse).
-- **`worker.ts`**: the `api` table of exposed methods; `readSchema(text)` (reads the open file with a schema: `{ info }` or `{ fail }`), `reopen()` (back to the original detection); `formatText` creates a temporary `Doc` to format loose text.
+- **`worker.ts`**: the `api` table of exposed methods; `readSchema(text)` (reads the open file with a schema: `{ info }` or `{ fail }`), `reopen()` (back to the original detection); `addMacKey(text)` (a read-only HMAC file: unlock again with that signature key, `null` if it does not verify); `formatText` creates a temporary `Doc` to format loose text.
 
 ### `src/lib/`
 - **`rpc.ts`**: the `core` object, with one method for each `api` entry.
@@ -97,6 +97,7 @@ Browser APIs the core relies on: `crypto.subtle` (AES-GCM, PBKDF2, SHA, HMAC), `
 | `Highlight` | Highlights search matches in a string |
 | `Modal`, `ConfirmModal`, `JsonEditModal` | Dialogs; `JsonEditModal` validates JSON live |
 | `UnlockPanel` | Key form for encrypted files, with algorithm and mode selectors (`CIPHER_ALGOS`, `BLOCK_MODES`) |
+| `MacKeyForm` | In `InfoBar` while a file is `readonly_mac`: the HMAC signature key, sent with `core.addMacKey` |
 | `SchemaPanel` | BinaryWriter schema form in the Hex view; remembers the schema by file name (`jv.schemas`) and applies it on open. The Hex view forms share the `.hexform` CSS class |
 | `HexView`, `IssuesPanel`, `ContextMenu` (`Misc.tsx`) | Hex view, list of errors/warnings, context menu (`MenuItem`) |
 | `Icon` (`Icon.tsx`) | `Icon` + the `I` dictionary of paths |

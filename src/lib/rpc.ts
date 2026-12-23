@@ -23,6 +23,7 @@ function call<T>(m: string, ...a: any[]): Promise<T> {
 export const core = {
   open: (name: string, bytes: Uint8Array) => call<DocInfo>('open', name, bytes),
   unlock: (inp: UnlockInput) => call<DocInfo | null>('unlock', inp),
+  addMacKey: (macKey: string) => call<DocInfo | null>('addMacKey', macKey),
   readSchema: (text: string) => call<{ info?: DocInfo; fail?: SchemaFail } | null>('readSchema', text),
   reopen: () => call<DocInfo | null>('reopen'),
   info: () => call<DocInfo>('info'),

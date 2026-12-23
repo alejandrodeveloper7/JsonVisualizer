@@ -144,7 +144,7 @@ await cipher('28_blowfish_cfb8.sav', P('bf-cfb8', enc.encode('blowfish-key'), ra
 await cipher('29_rc4.sav', P('rc4', enc.encode('rc4-secret'), null, 'none'), { key: 'rc4-secret' }, 'RC4.');
 await cipher('30_xxtea.sav', P('xxtea', enc.encode('xxtea-key-16byte'), null, 'none'), { key: 'xxtea-key-16byte' }, 'XXTEA.');
 await cipher('31_aes_hmac.sav', P('aes-cbc', enc.encode(K), randomBytes(16), 'prefix', { mac: { hash: 'SHA-256', len: 32, key: enc.encode('hmac-secret'), scope: 'all', keyForm: '' } }),
-  { key: K, salt: 'hmac-secret' }, 'AES-CBC with an HMAC-SHA256 signature at the end. Without the HMAC key in Salt it opens read-only.');
+  { key: K, salt: 'hmac-secret' }, 'AES-CBC with an HMAC-SHA256 signature at the end. With only the key it opens read-only: type hmac-secret in "HMAC signature key" in the format bar to edit it (or put it in Salt before decrypting).');
 await cipher('32_aes_ctr.sav', P('aes-ctr', enc.encode('CtrModeKeyForMyUnityGame2026!!!!'), randomBytes(16), 'prefix', { padding: 'none' }), { key: 'CtrModeKeyForMyUnityGame2026!!!!' }, 'AES-CTR.');
 await cipher('33_rc2_cbc.sav', P('rc2-cbc', enc.encode('rc2-pass'), randomBytes(8), 'prefix'), { key: 'rc2-pass' }, 'RC2-CBC.');
 await cipher('34_messagepack_encrypted.sav', P('aes-cbc', enc.encode(K), randomBytes(16), 'prefix'), { key: K }, 'MessagePack inside AES.', fixture('save.msgpack'));

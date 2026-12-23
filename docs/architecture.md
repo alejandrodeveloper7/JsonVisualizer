@@ -48,7 +48,8 @@
 3. `unlock()` generates candidates (key form × cipher × mode × IV source; `kdf.ts` derives the keys), drops the noisy ones early (32 bytes, 256 bytes, 2 KB and what follows a long bin, the last byte of the last block; ADR-030, ADR-034), reads the padding from the data (ADR-032) and accepts the first one whose result `detect()` recognises and is convincing (JSON first). If the file is Base64 of something encrypted, the Base64 is removed first. If nothing fits, it tries removing an HMAC from the end (ADR-029).
    Block ciphers implement `BlockCipher` (`core/block.ts`, which also holds the modes and paddings); `cipher.ts` picks the right one from the mode (`algorithm-mode`); RC4 and XXTEA live in `stream.ts`. The interface names ciphers and layers with `lib/cipherText.ts`.
 4. The resulting detection is `outer layers + { type: 'aes-cbc', cipher } + inner layers`, and it opens like any JSON.
-5. On save, `reapply()` calls `encryptWith()` for that layer. The key lives only in the worker (in the `Layer`); `DocInfo.cipher` carries the scheme without the key.
+   If an HMAC was found without its key, the file is read-only and `InfoBar` shows `MacKeyForm`: `core.addMacKey(text)` unlocks again with the same input and that text as the signature key, and swaps the document only if the signature verifies (ADR-037).
+5. On save, `reapply()` calls `encryptWith()` for that layer. The key lives only in the worker (in the `Layer`, and the typed input in memory while the file is open, for `addMacKey`); `DocInfo.cipher` carries the scheme without the key.
 
 ## Flow: open a self-describing binary (MessagePack, plist, BinaryFormatter)
 

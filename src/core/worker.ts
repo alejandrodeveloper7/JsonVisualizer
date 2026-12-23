@@ -9,6 +9,8 @@ import { decodeSchemaCodec } from './codec';
 let doc: Doc | null = null;
 /** What open() detected, kept so that unlock() can retry the same bytes with a key. */
 let opened: { name: string; size: number; det: Detection } | null = null;
+/** What the user typed to unlock the open file, so that the HMAC key can be added later (ADR-037). Memory only. */
+let unlocked: UnlockInput | null = null;
 
 type Msg = { id: number; m: string; a: any[] };
 
@@ -19,6 +21,7 @@ const api: Record<string, (...a: any[]) => any> = {
     d.load(name, bytes.length, det);
     doc = d;
     opened = { name, size: bytes.length, det };
+    unlocked = null;
     return d.info();
   },
   /** Decrypts the opened file with the user's key; null when no scheme fits. */
@@ -29,6 +32,19 @@ const api: Record<string, (...a: any[]) => any> = {
     const d = new Doc();
     d.load(opened.name, opened.size, u.det);
     doc = d;
+    unlocked = inp;
+    return d.info();
+  },
+  /** Read-only because the HMAC key was not found: unlock again with `macKey` as the signature key.
+   *  The document only changes if the signature verifies (it is read-only, so nothing is lost). */
+  async addMacKey(macKey: string) {
+    if (!opened || !unlocked || doc?.readOnly() !== 'readonly_mac') return null;
+    const u = await unlockDetection(opened.det, { ...unlocked, salt: macKey });
+    if (!u?.params.mac?.key) return null;
+    const d = new Doc();
+    d.load(opened.name, opened.size, u.det);
+    doc = d;
+    unlocked = { ...unlocked, salt: macKey };
     return d.info();
   },
   /** Reads the opened binary with a BinaryWriter schema: the document, or where the schema stops fitting. */
