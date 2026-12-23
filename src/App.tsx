@@ -430,7 +430,8 @@ export default function App() {
           </div>
         </header>
 
-        {info && <InfoBar info={info} onToggleIssues={() => setShowIssues(x => !x)} onChangeSchema={changeSchema} />}
+        {info && <InfoBar info={info} onToggleIssues={() => setShowIssues(x => !x)} onChangeSchema={changeSchema}
+          onMacKey={(ni) => { showDoc(ni); showToast(t('mac_key_ok')); }} onMacKeyFailed={() => showToast(t('mac_key_failed'))} />}
         {info?.error && view === 'tree' && <div className="banner bad">{t('partial_tree', { l: info.error.line })} <button className="btn small" onClick={() => gotoIssue(info.error!)}>{t('goto')}</button></div>}
 
         <main className="main">
