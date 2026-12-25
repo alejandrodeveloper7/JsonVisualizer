@@ -169,6 +169,7 @@ Commands: `read_file(path)`, `write_file(request)` (raw body + `path`, `backup` 
 | `.github/workflows/build-release.yml` | CI on Windows: typecheck, tests, sample files, MSVC build, `.exe` metadata, portable zip, sample files zip and Release | PRs and pushes to `main` |
 | `packaging/README.txt` | README of the portable zip (`{{VERSION}}` is replaced) | — |
 | `LICENSE` | MIT license, holder `alejandrodeveloper7` (ADR-039); also `license` in `package.json` and `Cargo.toml` | — |
+| `docs/images/hero.gif`, `docs/images/hero.png` | Animation at the top of `README.md` (and still frame, 2×): a made-up Base64 → AES-CBC → gzip save is unwrapped, `player.gold` edited, and saved back with the same layers. Illustration in the app's dark colors, not a screenshot; the save bytes are real | Regenerate with the throwaway HTML + Playwright page kept in the project files when the layout changes |
 | `docs/screenshot.png` | Screenshot at the top of `README.md`: dark theme, English, sample `36_base64_aes_gzip.txt` unlocked, `player.gold` selected (1400×820 at 2×) | Retake by hand with Playwright when the UI changes |
 
 A new `tests/<name>.test.ts` file joins `npm test` on its own; a new UI scenario is one more function in `SCENARIOS` in `tests/ui/run.py`.
