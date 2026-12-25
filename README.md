@@ -1,5 +1,7 @@
 # Json Visualizer
 
+![Json Visualizer showing an encrypted save (Base64, AES-CBC, gzip) opened as a tree, with the detail panel](docs/screenshot.png)
+
 A portable Windows viewer and editor for JSON and save files, built for Unity developers. It opens huge files, and it opens compressed, encrypted and binary saves. It is a desktop app built with Tauri 2, React and TypeScript.
 
 **Download:** get the latest `JsonVisualizer-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `Json Visualizer.exe`. There is nothing to install.
