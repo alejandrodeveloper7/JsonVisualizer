@@ -3,6 +3,7 @@ name = "json-visualizer"
 version = "0.7.4"
 description = "JSON and save file viewer and editor"
 edition = "2021"
+license = "MIT"
 authors = ["alejandrodeveloper7"]
 repository = "https://github.com/alejandrodeveloper7/JsonVisualizer"
 
