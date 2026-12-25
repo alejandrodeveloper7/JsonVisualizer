@@ -168,6 +168,7 @@ Commands: `read_file(path)`, `write_file(request)` (raw body + `path`, `backup` 
 | `scripts/build-windows-cross.sh` | Cross-compiles the `.exe` from Linux (MinGW; needs `WebView2Loader.dll` next to it) | — |
 | `.github/workflows/build-release.yml` | CI on Windows: typecheck, tests, sample files, MSVC build, `.exe` metadata, portable zip, sample files zip and Release | PRs and pushes to `main` |
 | `packaging/README.txt` | README of the portable zip (`{{VERSION}}` is replaced) | — |
+| `docs/screenshot.png` | Screenshot at the top of `README.md`: dark theme, English, sample `36_base64_aes_gzip.txt` unlocked, `player.gold` selected (1400×820 at 2×) | Retake by hand with Playwright when the UI changes |
 
 A new `tests/<name>.test.ts` file joins `npm test` on its own; a new UI scenario is one more function in `SCENARIOS` in `tests/ui/run.py`.
 
