@@ -1,4 +1,4 @@
-# Save escrito con BinaryWriter (ver tests/binarywriter-gen)
+# Save written with BinaryWriter (see tests/binarywriter-gen)
 version: int32
 playerName: string
 hp: float
