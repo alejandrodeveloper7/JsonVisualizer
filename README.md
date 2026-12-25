@@ -43,8 +43,6 @@ Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows alrea
 
 ## Project layout
 
-Read [`CLAUDE.md`](CLAUDE.md) before changing code. The project documentation lives in [`docs/`](docs/): progress, architecture, catalog, decisions and mistakes.
-
 - `src/core/`: the core, with no UI dependencies (it runs in a Web Worker).
   - `parser.ts`: the tolerant JSON parser and its compact index.
   - `detect.ts`: layer detection, and re-applying the layers on save.
@@ -55,12 +53,6 @@ Read [`CLAUDE.md`](CLAUDE.md) before changing code. The project documentation li
 - `src/components/`: the interface (virtualized tree, table, text, hex, detail panel, bars).
 - `src-tauri/`: the native Rust wrapper. It reads and saves files (with a `.bak` copy and an atomic write) and opens files passed as arguments.
 - `tests/`: core and helper tests, performance tests and UI tests (`tests/ui/run.py`).
-
-## Releases
-
-Every push to `main` is built by GitHub Actions (`.github/workflows/build-release.yml`). If the version in `src-tauri/tauri.conf.json` has no tag yet, a Release is published with `JsonVisualizer-<version>-portable-win64.zip` and `JsonVisualizer-<version>-sample-files.zip`.
-
-To ship a version, bump it in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` (they must match), then merge into `main`.
 
 ## Building on Windows
 
@@ -78,4 +70,4 @@ You can also try the interface in a browser with `npm run dev`. In the browser, 
 - `npm run typecheck`: strict TypeScript, with no dead code allowed.
 - `npm run test:ui`: the interface, with Playwright (`pip install playwright`). It starts Vite by itself. Add `-- --big` to include the 114 MB file.
 - `npm run perf`: core performance on a generated file.
-- `npm run samples`: writes the sample files to `out/samples` and checks each one with the core (CI does it on every build).
+- `npm run samples`: writes the sample files to `out/samples` and checks each one with the core.

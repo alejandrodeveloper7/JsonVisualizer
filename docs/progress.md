@@ -4,11 +4,11 @@ _Last updated: 2026-12-25_
 
 ## State
 
-**v0.7.0: every common cipher.** Rijndael-192, RC2, Blowfish, RC4 and XXTEA; CFB-8, CFB, OFB and CTR modes; ANSI X.923 and ISO 10126 paddings; UTF-16, SHA-1, SHA-512 and cut-hash keys, PBKDF2-SHA512 and PasswordDeriveBytes (.NET and Mono); algorithm and mode selectors. **v0.6.0: more ciphers.** TripleDES/DES, Rijndael-256, MD5 keys and a trailing HMAC signature (verified and recalculated on save; without its key, read-only). **v0.5.0: encrypted Easy Save 3 and MessagePack with LZ4.** **Phase 3b (BinaryWriter with a schema): v0.4.0.** The user writes the fields and the app reads, edits and saves the binary byte for byte. **Phase 3a (self-describing binaries): v0.3.0.** MessagePack and binary plist open as a tree, are edited and saved in their format; BinaryFormatter is read without running anything and exported to JSON. **Phase 2 (encrypted saves): v0.2.0.** With the game's key it opens AES-CBC, ECB, GCM or XOR saves and finds the scheme on its own. On save it encrypts the same way again. Phase 1 (viewer and editor) finished in v0.1.x and tested on Windows by the user.
+**v0.7.0: every common cipher.** Rijndael-192, RC2, Blowfish, RC4 and XXTEA; CFB-8, CFB, OFB and CTR modes; ANSI X.923 and ISO 10126 paddings; UTF-16, SHA-1, SHA-512 and cut-hash keys, PBKDF2-SHA512 and PasswordDeriveBytes (.NET and Mono); algorithm and mode selectors. **v0.6.0: more ciphers.** TripleDES/DES, Rijndael-256, MD5 keys and a trailing HMAC signature (verified and recalculated on save; without its key, read-only). **v0.5.0: encrypted Easy Save 3 and MessagePack with LZ4.** **Phase 3b (BinaryWriter with a schema): v0.4.0.** You write the fields and the app reads, edits and saves the binary byte for byte. **Phase 3a (self-describing binaries): v0.3.0.** MessagePack and binary plist open as a tree, are edited and saved in their format; BinaryFormatter is read without running anything and exported to JSON. **Phase 2 (encrypted saves): v0.2.0.** With the game's key it opens AES-CBC, ECB, GCM or XOR saves and finds the scheme on its own. On save it encrypts the same way again. Phase 1 (viewer and editor) finished in v0.1.x.
 
 **v0.7.4: the HMAC key can be added after opening**, from the bar, so a signed save does not have to be reopened with the key in Salt (ADR-037). **v0.7.3: sample files in every release** (`npm run samples`, ADR-036). **v0.7.2: Base64 saves that start with a digit are no longer taken for broken JSON (E-019).** **v0.7.1: English public-facing text.** All public-facing text in English (ADR-035): README, the zip's `README.txt` (was `LEEME.txt`), `.exe` description, `CLAUDE.md`, `docs/` and code comments. The UI is unchanged.
 
-Code on GitHub: `alejandrodeveloper7/JsonVisualizer`; every new version on `main` publishes its portable zip in Releases (ADR-016). The user's local copy is in `JsonVisualizer\` (the portable zip), with 36 manual test files in `JsonVisualizer\Pruebas` (Spanish names, `LEEME_PRUEBAS.txt`). From v0.7.3 the same set, in English, comes with every release as `JsonVisualizer-<version>-sample-files.zip`.
+Every new version on `main` publishes its portable zip and the sample files zip in Releases (ADR-016, ADR-036).
 
 ## Done
 
@@ -24,9 +24,9 @@ Code on GitHub: `alejandrodeveloper7/JsonVisualizer`; every new version on `main
 
 ## Next steps
 
-1. ~~Confirm the `.exe` starts on Windows~~ (done, 2026-12-20; the user went through the `Pruebas` files without problems). Idea #24 is "In development" in the ideas sheet.
-2. ~~Phase 2: encrypted saves~~ (done in v0.2.0, 2026-12-20). Waiting for the user to try it with a real save from their games.
-3. ~~Phase 3a: safe reading of BinaryFormatter, MessagePack and plist as a tree~~ (done in v0.3.0, 2026-12-21). Waiting for the user to try it with real saves.
+1. ~~Confirm the `.exe` starts on Windows~~ (done, 2026-12-20).
+2. ~~Phase 2: encrypted saves~~ (done in v0.2.0, 2026-12-20).
+3. ~~Phase 3a: safe reading of BinaryFormatter, MessagePack and plist as a tree~~ (done in v0.3.0, 2026-12-21).
 4. ~~Phase 3b: binary with a schema (BinaryWriter)~~ (done in v0.4.0, 2026-12-21).
 5. ~~Easy Save 3 encryption and MessagePack with LZ4~~ (done in v0.5.0, 2026-12-21; ADR-026, ADR-027).
 6. ~~More ciphers: TripleDES/DES, Rijndael-256, MD5 keys, trailing HMAC~~ (done in v0.6.0, 2026-12-21; ADR-028 to ADR-030).
