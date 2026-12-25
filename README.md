@@ -79,3 +79,7 @@ You can also try the interface in a browser with `npm run dev`. In the browser, 
 - `npm run test:ui`: the interface, with Playwright (`pip install playwright`). It starts Vite by itself. Add `-- --big` to include the 114 MB file.
 - `npm run perf`: core performance on a generated file.
 - `npm run samples`: writes the sample files to `out/samples` and checks each one with the core.
+
+## License
+
+[MIT](LICENSE) © alejandrodeveloper7
