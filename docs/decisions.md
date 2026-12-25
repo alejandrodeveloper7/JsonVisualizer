@@ -197,3 +197,4 @@ Format: context → decision → reason → consequences. Decisions are never de
 ## ADR-038 · The README is for users; the working docs stay in the repo (2026-12-25)
 - **Decision:** `README.md` covers what the app does, how to download, build and test it. How releases are cut, the documentation harness and the working rules live only in `CLAUDE.md` and `docs/`, written without personal details.
 - **Reason:** the repository is public; visitors want the app, not the internal process.
+- **Layout:** the README opens with five **Highlights** (the same points as the portfolio page), followed by the complete **All features** list. A new feature goes in All features; it only goes in Highlights if it replaces one of the five.

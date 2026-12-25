@@ -8,7 +8,15 @@ A portable Windows viewer and editor for JSON and save files, built for Unity de
 
 **Sample files:** each release also has `JsonVisualizer-<version>-sample-files.zip`: 36 files to try every feature (broken JSON, big files, MessagePack, BinaryFormatter, one save per cipher…), with the keys in its `README.txt`.
 
-## Features
+## Highlights
+
+- **Encrypted saves with only the key:** type the key from the game's code and the app finds the cipher, mode and key form by itself. A wrong key opens nothing.
+- **Layered and binary saves:** Base64, gzip, zlib, MessagePack, binary plist, .NET BinaryFormatter and custom BinaryWriter saves open as a readable tree.
+- **Saves exactly as the game expects:** an edit changes only the bytes of that value, and every layer (compression, encryption, signature) is put back on save.
+- **Huge files:** a 114 MB file with 6.8 M nodes opens in about a second, and the window never freezes.
+- **Errors you can fix:** broken JSON still opens, with the exact line and column and a plain explanation.
+
+## All features
 
 - **Big files:** a tolerant parser builds a compact index over the bytes, so a 114 MB file with 6.8 M nodes opens in about a second.
 - **Views:** a virtualized tree, a table for arrays of objects (sort by column, edit with a double click), a text view and a hex view.
