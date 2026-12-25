@@ -9,7 +9,7 @@ Format: context → decision → reason → consequences. Decisions are never de
 - **Consequences:** depends on WebView2 (ships with Windows 10/11).
 
 ## ADR-002 · Windows only, UI in Spanish and English (2026-12-19)
-- **Reason:** it is the user's development platform; English in case it gets published.
+- **Reason:** Windows is where Unity developers debug most saves; English for everyone, Spanish as a second language.
 - **Consequences:** every visible string lives in `lib/i18n.ts` in both languages.
 
 ## ADR-003 · Analysis runs in a TypeScript Web Worker, not in Rust (2026-12-19)
@@ -19,7 +19,7 @@ Format: context → decision → reason → consequences. Decisions are never de
 - **Consequences:** the core is platform independent; the UI never blocks.
 
 ## ADR-004 · Compact index in typed arrays (2026-12-19)
-- **Reason:** the user does not rule out files over 20 MB. A tree of JS objects does not scale to millions of nodes.
+- **Reason:** files over 20 MB must work. A tree of JS objects does not scale to millions of nodes.
 - **Decision:** nodes in pre-order with offsets into the original bytes; values decoded on demand; virtualized views.
 
 ## ADR-005 · Editing by byte splice (2026-12-19)
@@ -42,20 +42,20 @@ Format: context → decision → reason → consequences. Decisions are never de
 
 ## ADR-009 · Three path formats in the context menu (2026-12-19)
 - **Decision:** JSONPath (default), C# style and `SelectToken(...)`, all on right click.
-- **Reason:** the user had no preference and each one is useful for something different.
+- **Reason:** each one is useful for something different.
 
 ## ADR-010 · Safe saving in Rust (2026-12-19)
 - **Decision:** a `.bak` of the original the first time a file is saved in each session, write to a temp file and rename atomically, with a direct write as fallback.
 - **Reason:** a corrupted save is the worst thing that can happen in a save-debugging tool.
 
-## ADR-011 · Development in Claude's environment, delivery by folder (2026-12-19), superseded by ADR-016
-- **Decision:** the code is developed and built outside the user's PC (MinGW cross-compile, `scripts/build-windows-cross.sh`) and delivered in `Json Visualizer\` as `.exe` + `codigo-fuente.zip`.
-- **Reason:** allows installing, building and testing without passing files back and forth.
+## ADR-011 · Cross-compiled builds from Linux (2026-12-19), superseded by ADR-016
+- **Decision:** the `.exe` is cross-compiled on Linux with MinGW (`scripts/build-windows-cross.sh`) and shipped as a zip.
+- **Reason:** allows building and testing without a Windows machine.
 - **Consequences:** the MinGW build needs `WebView2Loader.dll` next to it; an MSVC build made on Windows does not.
 
 ## ADR-012 · Documentation harness (2026-12-20)
 - **Decision:** `CLAUDE.md` as the entry point + `docs/` with progress, architecture, catalog, decisions and mistakes.
-- **Reason:** project rule: the code should scale cleanly, without duplication and reusing systems. The catalog is checked before creating anything and updated with every change.
+- **Reason:** the code should scale cleanly, without duplication and reusing systems. The catalog is checked before creating anything and updated with every change.
 
 ## ADR-013 · Same rules for editing values in every view (2026-12-20)
 - **Context:** the detail panel accepted `NaN`/`Infinity` as numbers and the table did not.
@@ -73,15 +73,15 @@ Format: context → decision → reason → consequences. Decisions are never de
 - **Consequences:** `tsconfig` enables `noUnusedLocals`/`noUnusedParameters` so dead code does not compile.
 
 ## ADR-016 · GitHub repository and releases with GitHub Actions (2026-12-20)
-- **Supersedes:** ADR-011 (the code lived only in `codigo-fuente.zip`).
-- **Decision:** the code lives in `alejandrodeveloper7/JsonVisualizer` (private). `.github/workflows/build-release.yml` builds on Windows with MSVC on every PR and every push to `main`; if the version in `tauri.conf.json` does not have its `v<version>` tag yet, it publishes a Release with `JsonVisualizer-<version>-portable-win64.zip`.
-- **Reason:** history, backup and reproducible builds. Same flow as HueGroups.
+- **Supersedes:** ADR-011 (builds made by hand).
+- **Decision:** the code lives in this GitHub repository. `.github/workflows/build-release.yml` builds on Windows with MSVC on every PR and every push to `main`; if the version in `tauri.conf.json` does not have its `v<version>` tag yet, it publishes a Release with `JsonVisualizer-<version>-portable-win64.zip`.
+- **Reason:** history, backup and reproducible builds.
 - **Consequences:** to publish a version, bump it in `package.json`, `tauri.conf.json` and `Cargo.toml` (the workflow fails if they differ) and merge to `main`. The MSVC build does not need `WebView2Loader.dll`. `scripts/build-windows-cross.sh` remains for building from Linux without GitHub.
 
 ## ADR-017 · Phase 2: the app searches for the cipher scheme, the user only types the key (2026-12-20)
 - **Alternatives:** ask for an explicit mode, IV and key form; AES-CBC only.
 - **Decision:** `unlock.ts` tries the schemes common in Unity (AES-CBC/ECB/GCM; IV in front/fixed/zero/derived/equal to the key; key as text/hex/Base64/SHA-256/PBKDF2; PKCS#7 or zero padding; and XOR) and accepts the first one whose result `detect()` recognizes. The advanced options (salt, IV, iterations, mode) only narrow the search.
-- **Reason:** the user chose "flexible AES + XOR". Someone debugging a save usually knows the key, but not always the rest.
+- **Reason:** someone debugging a save usually knows the key, but not always the rest.
 - **Consequences:** a wrong key does not invent anything: if no scheme gives something recognizable, the app says so. Two blocks are tried before decrypting everything, so the search is fast even on big files.
 
 ## ADR-018 · Pure TypeScript AES for ECB/CBC; WebCrypto for GCM and PBKDF2 (2026-12-20)
@@ -99,7 +99,7 @@ Format: context → decision → reason → consequences. Decisions are never de
 ## ADR-021 · Phase 3: self-describing binaries become JSON text through a codec layer (2026-12-21)
 - **Alternatives:** a reader per format that builds the `Parsed` index directly (what `architecture.md` had planned); dedicated views per format.
 - **Decision:** `codec.ts` decodes MessagePack, binary plist and BinaryFormatter to JSON text and adds a `codec` layer at the end of `layers`. On save, `reapply()` re-parses the JSON and encodes it again.
-- **Reason:** the user chose "Self-describing first". This reuses everything untouched: tree, table, text, search, paths, Newtonsoft, splice editing, undo and the outer layers (gzip, Base64, encryption). A dedicated `Parsed` would have meant rewriting editing, which works on JSON bytes.
+- **Reason:** self-describing formats come first because they need no schema. This reuses everything untouched: tree, table, text, search, paths, Newtonsoft, splice editing, undo and the outer layers (gzip, Base64, encryption). A dedicated `Parsed` would have meant rewriting editing, which works on JSON bytes.
 - **Consequences:** the file takes more memory (JSON text on top of the binary) and saving costs a full re-parse; with game saves (KB to a few MB) it is not noticeable. Saving MessagePack without changes gives a byte-identical file if the original used minimal encodings (the usual case); plist gives an equivalent but not identical file (no object deduplication).
 
 ## ADR-022 · Types without a JSON equivalent as `$`-tagged objects (2026-12-21)
@@ -126,7 +126,7 @@ Format: context → decision → reason → consequences. Decisions are never de
 
 ## ADR-026 · Easy Save 3 as one more key-search candidate (2026-12-21)
 - **Decision:** `unlock()` tries the Easy Save 3 scheme first: AES-128-CBC with the IV in front and key `Rfc2898DeriveBytes(password, IV, 100)` (SHA-1). It is a single cheap PBKDF2 derivation (100 iterations), so it does not slow the search down. If ES3 saved with compression, `detect()` strips the inner gzip as usual.
-- **Reason:** Easy Save 3 is the most used save asset in Unity; its unencrypted JSON already opened but the encrypted form did not, because the salt is each file's IV and not something the user can type.
+- **Reason:** Easy Save 3 is the most used save asset in Unity; its unencrypted JSON already opened but the encrypted form did not, because the salt is each file's IV and not something anyone can type.
 - **Consequences:** saving reuses the IV (ADR-019), so the derived key stays valid and the game reads the file.
 
 ## ADR-027 · Own LZ4 for MessagePack-CSharp (2026-12-21)
@@ -170,26 +170,30 @@ Format: context → decision → reason → consequences. Decisions are never de
 ## ADR-034 · The search only believes convincing results (2026-12-21)
 - **Decision:** `convincing()` requires a key's result to be: at least 16 bytes; valid UTF-8 text of 24 bytes or more; JSON that starts with `{` or `[` and ends cleanly; MessagePack (without LZ4, under 64 KB) with less than half its bytes in bin/ext and, if short, some text key. The MessagePack filter continues past a long bin by decrypting only what comes after it (`modeDecryptAt`), and zlib is only accepted with the `0x78` header. The "IV at the start of the file" is tried last.
 - **Reason:** with ~40 key forms × 6 ciphers × 6 modes × 5 IVs, each file tries thousands of schemes, and 12 of 300 small random files "opened" with a wrong key (E-016). Trying the IV in front first made a file with a derived IV open while losing its first block.
-- **Alternatives:** limiting the default schemes (the user would have to know which one the game uses); asking the user to confirm (they cannot judge bytes).
+- **Alternatives:** limiting the default schemes (you would have to know which one the game uses); asking for confirmation (nobody can judge bytes).
 - **Consequences:** 0 false positives in 400 random files; 640 KB with a wrong key in ~0.5 s. A MessagePack under 64 bytes with integer keys, or one that is almost all a bin (a big thumbnail in a save under 64 KB), is no longer recognized when encrypted.
 
 ## ADR-035 · Public-facing text in English (2026-12-21)
-- **Context:** the repository, README, zip readme, `.exe` metadata and release notes were in Spanish, but other people will see them.
+- **Context:** the repository, README, zip readme, `.exe` metadata and release notes were in Spanish.
 - **Decision:** everything outside the app's UI is written in English: `README.md`, the zip's `README.txt` (renamed from `LEEME.txt`), the `.exe` file description, `CLAUDE.md`, `docs/`, code comments, and PR titles (the release notes are generated from them). The UI stays bilingual (ADR-002) and still starts in the system language.
-- **Reason:** project rule: utility apps that can help other people have English names and text. The user asked for it.
+- **Reason:** the app is for anyone, so its names and text are in English.
 - **Alternatives:** bilingual docs (twice the upkeep, and they drift apart).
 - **Consequences:** Spanish sample strings in the tests (`ñandú`, `Héroe`) stay on purpose: they test non-ASCII text. The `es` dictionary in `i18n.ts` stays in Spanish.
 
 ## ADR-036 · Sample files generated in CI and attached to every release (2026-12-22)
-- **Context:** the user wants the manual test files always at hand. They were made by hand once and lived only on the user's PC.
+- **Context:** manual test files should always be at hand. They were made by hand once and lived outside the repository.
 - **Decision:** `scripts/samples.ts` (`npm run samples`) writes 36 sample files and a `README.txt` with their keys, and checks each one with the real core (detection, layers, parse errors, right key opens it, wrong key does not). CI runs it on every build and attaches `JsonVisualizer-<version>-sample-files.zip` to the release.
 - **Reason:** generated files cannot drift from the app: a change that breaks one fails CI. The big files (20 MB and 100 MB) would bloat the repo; generating them costs ~10 s.
 - **Alternatives:** committing the files to the repo (25 MB, and stale when formats change); putting them inside the portable zip (most users do not want 25 MB of test data next to the `.exe`).
 - **Consequences:** IVs are random, so the encrypted files differ on every release; the keys stay the same. Binary samples are copies of `tests/fixtures/`.
 
 ## ADR-037 · The HMAC key can be typed after opening, in the format bar (2026-12-23)
-- **Context:** a signed save opened with only the encryption key is read-only (ADR-029). The only way to edit it was to reopen the file and type the signature key in Salt, under Advanced options, before decrypting. The user tried sample 31 and could not find how.
+- **Context:** a signed save opened with only the encryption key is read-only (ADR-029). The only way to edit it was to reopen the file and type the signature key in Salt, under Advanced options, before decrypting. Trying sample 31 showed it was hard to find.
 - **Decision:** while the file is `readonly_mac`, `InfoBar` shows a "HMAC signature key" field (`MacKeyForm`). `core.addMacKey(text)` runs `unlockDetection()` again with what the user typed to unlock plus that text as the salt, and only replaces the document if the signature verifies. The worker keeps the typed `UnlockInput` in memory while the file is open; it is cleared on the next `open()`.
 - **Reason:** the message already says the file is read-only because of the signature; the fix belongs next to it, not behind a collapsed section of a panel that is gone once the file opens.
 - **Alternatives:** keeping `UnlockPanel` open after unlocking (more clutter for every encrypted file); verifying only the MAC with the layer's derived key (needs the cipher input bytes, which `unlockDetection` already rebuilds); storing the key in the UI (breaks ADR-020).
 - **Consequences:** ADR-020 still holds: the key never leaves the worker and is never persisted. Nothing is lost on swap, because a read-only file has no edits.
+
+## ADR-038 · The README is for users; the working docs stay in the repo (2026-12-25)
+- **Decision:** `README.md` covers what the app does, how to download, build and test it. How releases are cut, the documentation harness and the working rules live only in `CLAUDE.md` and `docs/`, written without personal details.
+- **Reason:** the repository is public; visitors want the app, not the internal process.

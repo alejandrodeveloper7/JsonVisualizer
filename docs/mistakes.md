@@ -23,10 +23,10 @@ Each entry: what happened → cause → fix → how to avoid it. Read it before 
 
 ## E-005 · The `.exe` could not be tested in a Windows emulator, 2026-12-19
 - **What happened:** Wine could not start the app in the development environment; it was delivered without having been opened on Windows.
-- **Rule:** any change in `src-tauri/` or the build is unverified until the user confirms it starts. Say so explicitly when delivering. (v0.1.0 started fine on the user's Windows on 2026-12-20.)
+- **Rule:** any change in `src-tauri/` or the build is unverified until it has been started on a real Windows machine. Say so explicitly when delivering. (v0.1.0 started fine on Windows on 2026-12-20.)
 
-## E-006 · Large files could not be copied to the user's PC, 2026-12-19
-- **Cause:** a size limit when copying files to the user's folder.
+## E-006 · Large test files could not be copied to the test machine, 2026-12-19
+- **Cause:** a size limit when copying files between machines.
 - **Fix:** the 100 MB file was delivered compressed (`.json.gz`), which the app opens directly.
 - **Rule:** deliver large files compressed.
 

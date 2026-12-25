@@ -1,6 +1,6 @@
 # Json Visualizer: working guide
 
-JSON and save-file viewer and editor for Unity developers (idea #24). Portable Windows app: Tauri 2 + React 18 + TypeScript.
+JSON and save-file viewer and editor for Unity developers. Portable Windows app: Tauri 2 + React 18 + TypeScript.
 
 This file is the entry point to the documentation harness. Read all of it before touching code.
 
