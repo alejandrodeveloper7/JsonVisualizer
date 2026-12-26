@@ -1,6 +1,6 @@
 # Json Visualizer
 
-![An encrypted save (Base64, AES-CBC, gzip) unwrapped into a readable tree, the gold value edited, and the file saved back with the same layers](docs/images/hero.gif)
+![A one-line JSON file opened as a readable tree, then as a sortable table, one value edited and the file saved with only that value changed](docs/images/hero.gif)
 
 A portable Windows viewer and editor for JSON and save files, built for Unity developers. It opens huge files, and it opens compressed, encrypted and binary saves. It is a desktop app built with Tauri 2, React and TypeScript.
 
