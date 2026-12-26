@@ -198,6 +198,7 @@ Format: context → decision → reason → consequences. Decisions are never de
 - **Decision:** `README.md` covers what the app does, how to download, build and test it. How releases are cut, the documentation harness and the working rules live only in `CLAUDE.md` and `docs/`, written without personal details.
 - **Reason:** the repository is public; visitors want the app, not the internal process.
 - **Layout:** the README opens with five **Highlights** (the same points as the portfolio page), followed by the complete **All features** list. A new feature goes in All features; it only goes in Highlights if it replaces one of the five.
+- **Top image:** an animation of the core flow (encrypted save → layers → tree → edit → saved back) comes first because it says what the app does in a few seconds; the real screenshot follows the intro. The animation is an illustration, not a capture, so it stays readable at README width.
 
 ## ADR-039 · MIT license (2026-12-25)
 - **Decision:** the code is under the MIT license, with the GitHub username `alejandrodeveloper7` as the copyright holder. `LICENSE` at the root, a License section in the README and `license = "MIT"` in `package.json` and `Cargo.toml`.
