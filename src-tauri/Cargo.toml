@@ -1,6 +1,6 @@
 [package]
 name = "json-visualizer"
-version = "0.8.0"
+version = "0.8.1"
 description = "JSON and save file viewer and editor"
 edition = "2021"
 license-file = "../LICENSE"

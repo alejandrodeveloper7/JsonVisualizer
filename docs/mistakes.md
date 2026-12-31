@@ -111,3 +111,9 @@ Each entry: what happened → cause → fix → how to avoid it. Read it before 
 - **Cause:** the check was in an effect, and React's `StrictMode` runs effects twice.
 - **Fix:** it starts once in `lib/base.ts` (`startCheck`); the effect only waits for its result.
 - **Rule:** work that must happen once per start goes in a module, not in an effect.
+
+## E-021 · The new LICENSE lost the MIT text, 2026-12-31
+- **What happened:** v0.8.0 shipped a license file with the Commons Clause but without the MIT text it refers to.
+- **Cause:** the clause was added on top of a copy that was cut too short.
+- **Fix:** the MIT text is back (v0.8.1).
+- **Rule:** `common.test.ts` looks for both parts of the license.
