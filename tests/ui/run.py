@@ -14,6 +14,12 @@ FIX = ROOT / 'tests' / 'fixtures'
 SHOTS = Path('/tmp/jv-shots'); SHOTS.mkdir(exist_ok=True)
 URL = 'http://localhost:1420/'
 CHROME = os.environ.get('JV_CHROME', '/usr/bin/google-chrome')
+# Just enough of Tauri for the app to believe it runs on the desktop. What it asks to open is kept in window.opened.
+FAKE_TAURI = '''window.opened = [];
+window.__TAURI_INTERNALS__ = { metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
+  transformCallback: () => 1, unregisterCallback() {},
+  invoke: async (cmd, args) => { if (cmd === 'plugin:app|version') return '0.8.0'; if (cmd === 'open_url') window.opened.push(args.url); return null; } };
+window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };'''
 OPEN_LABEL = {'es': ('Abrir archivo…', 'Abrir'), 'en': ('Open file…', 'Open')}
 
 failures: list[str] = []
@@ -244,7 +250,40 @@ async def other_ciphers(app: App):
     raw = await app.save_download('/tmp/jv-out-bf.sav')
     check(len(raw) % 8 == 0 and raw[:8] == (FIX / 'save_blowfish.sav').read_bytes()[:8], 'saved as Blowfish-CBC with the same IV in front')
 
-SCENARIOS = [('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats), ('binarywriter_schema', 'es', binarywriter_schema), ('signed_save', 'es', signed_save), ('other_ciphers', 'en', other_ciphers)]
+async def settings(app: App):
+    """Settings: language, app color in both themes, old language kept, new version notice and its dialog."""
+    asked = []
+    async def release(route):
+        asked.append(route.request.url)
+        await route.fulfill(json={'tag_name': 'v9.1.0'}, headers={'access-control-allow-origin': '*'})
+    await app.pg.route('https://api.github.com/**', release)
+    await app.pg.add_init_script(FAKE_TAURI)
+    await app.pg.add_init_script("if (!localStorage.length) { localStorage.setItem('jv.lang', '\"es\"'); localStorage.setItem('jv.theme', '\"light\"'); }")
+    pg = app.pg
+    await pg.goto(URL)
+    update = pg.locator('.toolbar .btn.primary')
+    await update.wait_for(timeout=5000)
+    check('9.1.0' in await update.inner_text() and len(asked) == 1, 'new version shown after asking GitHub once')
+    check(await pg.locator('.welcome .btn.primary').inner_text() == 'Abrir archivo…', 'language chosen before the common base is kept')
+    await pg.click('[title="Ajustes"]'); await app.shot('settings_light')
+    accent = "getComputedStyle(document.querySelector('.modal .btn.primary')).backgroundColor"
+    before = await pg.evaluate(accent)
+    await pg.click('.base-color[title=amber]'); await pg.wait_for_timeout(100)
+    check(await pg.evaluate(accent) != before, 'app color changes the main button'); await app.shot('settings_light_amber')
+    await pg.select_option('.base select', 'en'); await pg.wait_for_timeout(100)
+    check('Settings' in await pg.locator('.modal-title').inner_text() and await pg.locator('.welcome .btn.primary').inner_text() == 'Open file…', 'language changes at once')
+    await pg.click('.base .base-group:last-child button')
+    check((await pg.evaluate('window.opened'))[-1].endswith('/JsonVisualizer/blob/main/LICENSE'), 'License opens its page')
+    await pg.keyboard.press('Escape')
+    await pg.click('[title="Dark mode"]'); await pg.click('[title="Settings"]'); await app.shot('settings_dark_amber')
+    await pg.keyboard.press('Escape'); await update.click(); await app.shot('new_version')
+    await pg.click('text=Skip this version')
+    check(await update.count() == 0, 'a skipped version is not shown again')
+    await pg.set_viewport_size({'width': 760, 'height': 480}); await pg.reload(); await pg.wait_for_timeout(400)
+    check(await pg.evaluate('document.documentElement.scrollWidth <= innerWidth') and await pg.locator('.welcome .btn.primary').inner_text() == 'Open file…', 'settings survive a restart and the narrow window fits')
+    check(len(asked) == 1, 'it does not ask again the same day')
+
+SCENARIOS = [('settings', 'es', settings), ('edit_and_save', 'es', edit_and_save), ('layers_and_binary', 'en', layers_and_binary), ('broken_file', 'es', broken_file), ('encrypted_save', 'en', encrypted_save), ('binary_formats', 'es', binary_formats), ('binarywriter_schema', 'es', binarywriter_schema), ('signed_save', 'es', signed_save), ('other_ciphers', 'en', other_ciphers)]
 
 # ---------------- runner ----------------
 

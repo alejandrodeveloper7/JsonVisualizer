@@ -4,8 +4,19 @@ import { baseName } from './format';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-export interface OpenedFile { name: string; path: string | null; bytes: Uint8Array; }
+/** Version of the running app, or '' in a plain browser. */
+export async function appVersion(): Promise<string> {
+  if (!isTauri) return '';
+  const { getVersion } = await import('@tauri-apps/api/app');
+  return getVersion().catch(() => '');
+}
 
+/** Opens a page in the browser. The native side only accepts pages of this app's repository. */
+export async function openUrl(url: string): Promise<void> {
+  if (isTauri) await invoke('open_url', { url }); else window.open(url, '_blank', 'noopener');
+}
+
+export interface OpenedFile { name: string; path: string | null; bytes: Uint8Array; }
 
 export async function readPath(path: string): Promise<OpenedFile> {
   const buf = await invoke<ArrayBuffer>('read_file', { path });

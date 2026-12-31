@@ -37,11 +37,12 @@ Browser APIs the core relies on: `crypto.subtle` (AES-GCM, PBKDF2, SHA, HMAC), `
 | Document model | `core/doc.ts` → `class Doc` | Visible rows, expansion, search, tables, paths, Newtonsoft, editing by splice, undo/redo, serialization | Any operation on the open document |
 | Worker RPC | `core/worker.ts` + `lib/rpc.ts` → `core.*` | Typed async calls to the `Doc`, transfers `Uint8Array` | Every new core operation: add it to `api` (worker) **and** to `core` (rpc) |
 | Host | `lib/host.ts` | Open, save, save as, startup file, title, drag and drop, close, clipboard, `store` | Anything that depends on Tauri or the browser |
-| Light persistence | `lib/host.ts` → `store`; `hooks/useStoredState` | `localStorage` with the `jv.` prefix (theme, language, panel width, recent files) | Any preference: use `useStoredState`, not `store` by hand |
+| Light persistence | `lib/host.ts` → `store`; `hooks/useStoredState` | `localStorage` with the `jv.` prefix (theme, panel width, recent files). Language and app color belong to the common base | Any preference: use `useStoredState`, not `store` by hand |
 | JSON values typed by the user | `lib/jsonValue.ts` | Editor types (`EType`), number validation, text → literal | Every field that edits a value |
 | Toasts | `hooks/useToast.ts` | `useToast()`, `makeCopier()` | Short messages and "copied" |
 | i18n | `lib/i18n.ts` → `translate`, `useT`, `LangCtx` | `es`/`en` dictionaries with `{n}` variables | All visible text |
 | Virtual list | `components/VirtualList.tsx` | Fixed-height rows, scaled scrolling for millions of rows, sticky header | Any long list or table |
+| Common base | `src/common/` (the same folder in several apps, see its `README.md`), `src/lib/base.ts` → `base`, `baseLang`, `onBaseChange`, `startCheck` | Language, app color, new versions, bugs and ideas. Its texts are `base.t()`; the ones that differ here are `BASE_TEXTS` in `lib/i18n.ts` | Any setting that all apps should have |
 | Themes | `src/styles.css` | CSS variables (`--bg`, `--k`, `--str`…) and `data-theme` on `<html>` | New colors: add a variable, not loose hex values |
 | Safe saving | `src-tauri/src/main.rs` → `write_file` | `.bak`, temp file + atomic rename | Any write to disk |
 
@@ -96,6 +97,7 @@ Browser APIs the core relies on: `crypto.subtle` (AES-GCM, PBKDF2, SHA, HMAC), `
 | `VirtualList` | See Systems |
 | `Highlight` | Highlights search matches in a string |
 | `Modal`, `ConfirmModal`, `JsonEditModal` | Dialogs; `JsonEditModal` validates JSON live |
+| `SettingsModal`, `UpdateModal` (`BaseDialogs.tsx`) | The contents made by the common base (plain DOM) inside `Modal` |
 | `UnlockPanel` | Key form for encrypted files, with algorithm and mode selectors (`CIPHER_ALGOS`, `BLOCK_MODES`) |
 | `MacKeyForm` | In `InfoBar` while a file is `readonly_mac`: the HMAC signature key, sent with `core.addMacKey` |
 | `SchemaPanel` | BinaryWriter schema form in the Hex view; remembers the schema by file name (`jv.schemas`) and applies it on open. The Hex view forms share the `.hexform` CSS class |
@@ -144,6 +146,7 @@ Commands: `read_file(path)`, `write_file(request)` (raw body + `path`, `backup` 
 | A generic JSON tree from/to text | `readJson`, `writeJson` | `core/jval.ts` |
 | Copy to the clipboard | `copyText` | `lib/host.ts` |
 | Store a preference | `store.get/set` | `lib/host.ts` |
+| Open a page of the repository in the browser | `openUrl` | `lib/host.ts` |
 | Translate a string | `useT()` / `translate` | `lib/i18n.ts` |
 
 ## Tests and scripts
@@ -157,18 +160,22 @@ Commands: `read_file(path)`, `write_file(request)` (raw body + `path`, `backup` 
 | `tests/codec.test.ts` | Codecs: MessagePack (identical round trip, float32, 64-bit integers, `$map`, inside gzip+Base64, MessagePack-CSharp LZ4 in both modes), LZ4 block, binary plist, BinaryFormatter against the expected JSON, read only, export, fuzzing of damaged files | `npm test` |
 | `tests/schema.test.ts` | BinaryWriter schemas: language and errors with line, a real .NET 8 save identical byte for byte, editing with lengths kept in sync, out-of-range values, read errors with path and byte, gzip around it, fuzzing | `npm test` |
 | `tests/lib.test.ts` | Helpers: paths, JSON literals, formatting, cipher and key-form names (`cipherText.ts`) | `npm test` |
+| `tests/common.test.ts` | Common base, its texts, the only address allowed and the same version in every file | `npm test` |
 | `tests/perf.ts` + `tests/gen.cjs` | Performance with a generated file (400,000 players ≈ 114 MB) | `npm run perf` |
-| `tests/ui/run.py` | Interface with Playwright: edit and save, layers and binary, broken file, encrypted save, binary formats, BinaryWriter schema, HMAC-signed save, Blowfish with the algorithm selector (`--big`: 114 MB) | `npm run test:ui` |
+| `tests/ui/run.py` | Interface with Playwright: settings and new version (with a fake Tauri), edit and save, layers and binary, broken file, encrypted save, binary formats, BinaryWriter schema, HMAC-signed save, Blowfish with the algorithm selector (`--big`: 114 MB) | `npm run test:ui` |
 | `tests/fixtures/` | `save.json`, `broken.json`, `save_b64gz.sav`, `binary.sav`, `save_aes_cbc.sav` (key `MySecretKey12345`), `save_aes_hmac.sav` (same key + HMAC-SHA256 with key `MacKey-2024`), `save_blowfish.sav` (Blowfish-CBC, key `blowfish-key`), `cipher-vectors.json` + `cipher-vectors.cs.txt` (vectors and saves from .NET 8 / BouncyCastle and the program that makes them), `save.msgpack`, `intkeys.msgpack`, `prefs.plist` (made with Python `msgpack`/`plistlib`), `save.nrbf` and `collections.nrbf` + their `.expected.json` (made with .NET 8), `save_binarywriter.dat` + `save_binarywriter.schema` (.NET 8 BinaryWriter), `save_lz4array.msgpack`, `save_lz4block.msgpack`, `save_lz4plain.msgpack` (MessagePack-CSharp 2.5) | — |
 | `tests/msgpack-lz4-gen/` | C# program that makes the `save_lz4*.msgpack` files with MessagePack-CSharp (a NuGet package only for this generator, not for the app) | — |
 | `tests/binarywriter-gen/` | C# program that makes `save_binarywriter.dat`: `dotnet run -- tests/fixtures` | — |
 | `tests/nrbf-gen/` | C# program (.NET 8, BinaryFormatter enabled on purpose) that makes the test `.nrbf` files: `dotnet run -- tests/fixtures`. Only for regenerating them; not part of the app or the CI | — |
 | `scripts/test.mjs`, `scripts/perf.mjs` | Test launchers with esbuild | — |
 | `scripts/samples.ts` + `scripts/samples.mjs` | The 36 sample files of the release (JSON, binaries from `tests/fixtures/`, one save per cipher, big files from `tests/gen.cjs`) and their `README.txt` with the keys. Checks each one with the core: detection, layers, parse errors, opens with its key and not with a wrong one (ADR-036). A new feature worth trying by hand = one more `add()` / `cipher()` | `npm run samples [-- outDir]`; CI |
+| `scripts/notices.mjs` | Writes `THIRD-PARTY-NOTICES.txt` (Rust and npm libraries) for the zip | CI, or `node scripts/notices.mjs <file>` |
+| `src-tauri/windows-app-manifest.xml` | Windows manifest of the `.exe`; its version changes with the others | — |
+| `.github/ISSUE_TEMPLATE/` | Forms for bugs and ideas | — |
 | `scripts/build-windows-cross.sh` | Cross-compiles the `.exe` from Linux (MinGW; needs `WebView2Loader.dll` next to it) | — |
 | `.github/workflows/build-release.yml` | CI on Windows: typecheck, tests, sample files, MSVC build, `.exe` metadata, portable zip, sample files zip and Release | PRs and pushes to `main` |
 | `packaging/README.txt` | README of the portable zip (`{{VERSION}}` is replaced) | — |
-| `LICENSE` | MIT license, holder `alejandrodeveloper7` (ADR-039); also `license` in `package.json` and `Cargo.toml` | — |
+| `LICENSE` | MIT with the Commons Clause, licensor `alejandrodeveloper7` (ADR-041) | — |
 | `docs/images/hero.gif`, `docs/images/hero.png` | Animation at the top of `README.md` (and still frame, 2×): a made-up one-line `enemies.json` opens as a tree, then as a table sorted by `hp`, one cell is edited and the save changes only that value. Illustration in the app's dark colors, not a screenshot | Regenerate with the throwaway HTML + Playwright page kept in the project files when the layout changes |
 | `docs/screenshot.png` | Screenshot at the top of `README.md`: dark theme, English, sample `36_base64_aes_gzip.txt` unlocked, `player.gold` selected (1400×820 at 2×) | Retake by hand with Playwright when the UI changes |
 

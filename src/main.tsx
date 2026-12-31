@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import './common/common.css';
 import './styles.css';
 
 // Disable the default WebView context menu everywhere except text fields.

@@ -6,7 +6,7 @@ A portable Windows viewer and editor for JSON and save files, built for Unity de
 
 ![Json Visualizer showing an encrypted save (Base64, AES-CBC, gzip) opened as a tree, with the detail panel](docs/screenshot.png)
 
-**Download:** get the latest `JsonVisualizer-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `Json Visualizer.exe`. There is nothing to install.
+**Download:** get the latest `JsonVisualizer-<version>-portable-win64.zip` from [Releases](../../releases), unzip it and run `Json Visualizer.exe`. There is nothing to install. To update, put the new `.exe` in the place of the old one: your settings are kept in your Windows user profile.
 
 **Sample files:** each release also has `JsonVisualizer-<version>-sample-files.zip`: 36 files to try every feature (broken JSON, big files, MessagePack, BinaryFormatter, one save per cipher…), with the keys in its `README.txt`.
 
@@ -47,9 +47,13 @@ A portable Windows viewer and editor for JSON and save files, built for Unity de
   - Saving encrypts the file the same way again.
   - The key is never stored.
 - **BinaryWriter saves:** describe the fields in a small schema (`version: int`, `items: Item[]` and so on). The app reads the file, edits it and writes it back byte for byte. When the schema does not fit, it says which field and byte failed.
-- **Interface:** English and Spanish, light and dark themes, drag and drop, and "Open with".
+- **Interface:** English and Spanish, light and dark themes, a color for the app of your choice, drag and drop, and "Open with".
+- **New versions:** a notice inside the app when there is one. It can be turned off.
+- **Private:** your files and keys never leave your PC. The only connection asks GitHub, once a day at most, whether there is a new version. The app keeps its settings, the paths of recent files and the schemas you write in your Windows user profile.
 
 Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows already includes. The .exe is not signed, so SmartScreen may warn the first time. Choose "More info" and then "Run anyway".
+
+Something does not work, or you have an idea? [Open an issue](../../issues/new/choose).
 
 ## Project layout
 
@@ -58,6 +62,7 @@ Requirements: Windows 10 or 11 with Microsoft Edge WebView2, which Windows alrea
   - `detect.ts`: layer detection, and re-applying the layers on save.
   - `doc.ts`: the document model. It covers visible rows, search, tables, paths, format-preserving edits, and undo/redo.
   - Codecs (`msgpack.ts`, `bplist.ts`, `nrbf.ts`, `schema.ts`) and ciphers (`cipher.ts`, `unlock.ts` and the pure cipher modules).
+- `src/common/`: language, app color and new versions, shared by several apps.
 - `src/lib/`: UI helpers without React (paths, formatting, JSON values, host, RPC, i18n).
 - `src/hooks/`: reusable hooks (preferences, recent files, toasts, shortcuts).
 - `src/components/`: the interface (virtualized tree, table, text, hex, detail panel, bars).
@@ -84,4 +89,6 @@ You can also try the interface in a browser with `npm run dev`. In the browser, 
 
 ## License
 
-[MIT](LICENSE) © alejandrodeveloper7
+Json Visualizer is source available under the [MIT License with the Commons Clause](LICENSE) © alejandrodeveloper7. You can use it for free, also at work, read the code and change it. You cannot sell Json Visualizer, or a product or service whose value comes mostly from it.
+
+The files you open and save are yours, with no conditions. The licenses of every library inside the app are in `THIRD-PARTY-NOTICES.txt` in the download.

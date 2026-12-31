@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { startHorizontalDrag } from './lib/drag';
 import { core } from './lib/rpc';
 import type { DocInfo, EditOp, Row, Issue } from './core/types';
-import { Lang, LangCtx, translate } from './lib/i18n';
+import { LangCtx, translate } from './lib/i18n';
+import { base, baseLang, onBaseChange, startCheck } from './lib/base';
 import * as host from './lib/host';
 import { jsonPath, PATH_FORMATS } from './lib/paths';
 import { baseName, withExt } from './lib/format';
@@ -23,6 +24,7 @@ import { TableView } from './components/TableView';
 import { TextView, TextHandle } from './components/TextView';
 import { HexView, IssuesPanel, ContextMenu, MenuItem } from './components/Misc';
 import { ConfirmModal } from './components/Modal';
+import { SettingsModal, UpdateModal } from './components/BaseDialogs';
 
 type View = 'tree' | 'table' | 'text' | 'hex';
 type Theme = 'light' | 'dark';
@@ -30,7 +32,9 @@ type Theme = 'light' | 'dark';
 const sysDark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches;
 
 export default function App() {
-  const [lang, setLang] = useStoredState<Lang>('lang', () => (navigator.language?.startsWith('es') ? 'es' : 'en'));
+  const [lang, setLang] = useState(baseLang);
+  const [newVersion, setNewVersion] = useState<string | null>(null);
+  const [baseDialog, setBaseDialog] = useState<null | 'settings' | 'update'>(null);
   const [theme, setTheme] = useStoredState<Theme>('theme', () => (sysDark() ? 'dark' : 'light'));
   const t = useCallback((k: string, v?: Record<string, string | number>) => translate(lang, k, v), [lang]);
 
@@ -63,6 +67,11 @@ export default function App() {
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  useEffect(() => {
+    onBaseChange(name => { if (name === 'lang') setLang(baseLang()); if (name === 'updates') setNewVersion(base.found()); });
+    startCheck.then(setNewVersion);
+  }, []);
 
   const dirty = !!info?.dirty;
   dirtyRef.current = dirty;
@@ -425,8 +434,9 @@ export default function App() {
               onFind={runSearch} onClear={clearSearch} />
           )}
           <div className="tgroup">
-            <button className="tbtn lang" onClick={() => setLang(lang === 'es' ? 'en' : 'es')} title={t('language')}>{lang.toUpperCase()}</button>
             <button className="tbtn icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? t('theme_light') : t('theme_dark')}><Icon d={theme === 'dark' ? I.sun : I.moon} /></button>
+            <button className="tbtn icon" onClick={() => setBaseDialog('settings')} title={base.t('base.settings')}><Icon d={I.settings} /></button>
+            {newVersion && <button className="btn small primary" onClick={() => setBaseDialog('update')}>{base.t('base.foundShort', newVersion)}</button>}
           </div>
         </header>
 
@@ -472,6 +482,8 @@ export default function App() {
 
         {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
         {confirm && <ConfirmModal title={confirm.title} message={confirm.message} actions={confirm.actions} onClose={() => setConfirm(null)} />}
+        {baseDialog === 'settings' && <SettingsModal onFound={setNewVersion} onClose={() => setBaseDialog(null)} />}
+        {baseDialog === 'update' && newVersion && <UpdateModal version={newVersion} onSkip={() => setNewVersion(null)} onFailed={showToast} onClose={() => setBaseDialog(null)} />}
         {toast && <div className="toast">{toast}</div>}
       </div>
     </LangCtx.Provider>
