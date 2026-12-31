@@ -200,7 +200,21 @@ Format: context → decision → reason → consequences. Decisions are never de
 - **Layout:** the README opens with five **Highlights** (the same points as the portfolio page), followed by the complete **All features** list. A new feature goes in All features; it only goes in Highlights if it replaces one of the five.
 - **Top image:** an animation of the everyday flow (unformatted JSON → tree → table → edit → saved with only that value changed). Encryption is left out of it: it is the deeper feature, but a raw block turning readable is what a visitor gets at first sight. It comes first because it says what the app does in a few seconds; the real screenshot follows the intro. The animation is an illustration, not a capture, so it stays readable at README width.
 
-## ADR-039 · MIT license (2026-12-25)
+## ADR-039 · MIT license (2026-12-25, replaced by ADR-041)
 - **Decision:** the code is under the MIT license, with the GitHub username `alejandrodeveloper7` as the copyright holder. `LICENSE` at the root, a License section in the README and `license = "MIT"` in `package.json` and `Cargo.toml`.
 - **Reason:** the repository is public and the code may be reused freely as long as the notice is kept. MIT is the most common choice for that.
 - **Rejected:** no license (code visible but not reusable); GPL/Apache (more conditions than needed).
+
+## ADR-040 · Common base as a copied folder, shown inside React (2026-12-31)
+- **Decision:** language, app color, new versions and the link for bugs come from `src/common/`, the same folder in several apps, written in plain JavaScript. `lib/base.ts` creates it and `BaseDialogs.tsx` puts its contents in the app's `Modal`. The language button of the toolbar became the Settings button; the theme button stays.
+- **Reason:** one behavior in every app, and one place to fix it. Plain DOM works the same with and without React.
+- **Details:** the language chosen in earlier versions (`jv.lang`) is copied once. App colors are made for dark themes, so on the light theme `<body>` gets a darker one (`--accent-light`). The app only tells about new versions: updating by itself would need a signed package.
+- **Rejected:** rewriting the base as React components (two versions to keep equal); a package or submodule (one repository should be enough to build).
+
+## ADR-041 · MIT with the Commons Clause (2026-12-31)
+- **Decision:** anyone can use, read and change the app, also at work, but not sell it. It is "source available", not open source. The zip carries `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`.
+- **Reason:** plain MIT (ADR-039) allows reselling the app. The libraries inside keep their own licenses, which ask for their notices.
+
+## ADR-042 · Connections of the window and Windows manifest (2026-12-31)
+- **Decision:** `connect-src` allows the app itself, `https://api.github.com` and Tauri's own channel (`ipc:`). `open_url` in Rust opens only pages of this repository. The `.exe` has a full manifest (normal user, Windows 10/11, per-monitor DPI, long paths).
+- **Reason:** without a `connect-src`, the policy blocked Tauri's normal channel and it used a slower one. An explicit manifest makes the `.exe` less suspicious to antivirus programs.

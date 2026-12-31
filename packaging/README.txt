@@ -28,7 +28,13 @@ What it does
     struct Item { id: int  name: string }
   If it does not fit, it tells you which field and byte failed. The file can be edited and saved, and the schema is remembered for that file. The full help is below the form.
 - Other binary files are shown in hex.
-- Light or dark theme and English or Spanish: buttons at the top right.
+- Light or dark theme: button at the top right. Language (English or Spanish), app color and notice of new versions: in Settings, next to it.
+
+To update: close the app and put the new "Json Visualizer.exe" in the place of the old one. Settings, the paths of recent files and your schemas are kept in %LOCALAPPDATA%\com.personal.jsonvisualizer, not next to the .exe. Keys are never stored.
+
+Connections: once a day at most, the app asks GitHub whether there is a new version. It sends nothing about you, your files or your keys, and you can turn it off in Settings. There are no other connections.
+
+License: free to use, also at work. Selling Json Visualizer is not allowed. See LICENSE.txt and THIRD-PARTY-NOTICES.txt.
 
 Shortcuts
 Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · Ctrl+F search · F3 next

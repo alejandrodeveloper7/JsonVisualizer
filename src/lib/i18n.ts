@@ -8,7 +8,7 @@ const es = {
   format: 'Formatear', minify: 'Minificar', tree: 'Árbol', table: 'Tabla', text: 'Texto', hex: 'Hex',
   search_ph: 'Buscar claves y valores…', keys: 'Claves', values: 'Valores', case: 'Distinguir mayúsculas',
   no_results: 'Sin resultados', results_capped: 'Mostrando los primeros {n}',
-  theme_light: 'Modo claro', theme_dark: 'Modo oscuro', language: 'Idioma',
+  theme_light: 'Modo claro', theme_dark: 'Modo oscuro',
   welcome_title: 'Arrastra aquí un .json o una partida guardada',
   welcome_sub: 'También detecta archivos en Base64, gzip o zlib y los guarda en su formato original.',
   welcome_open: 'Abrir archivo…', recent: 'Recientes', loading: 'Cargando…',
@@ -123,7 +123,7 @@ const en: Dict = {
   format: 'Format', minify: 'Minify', tree: 'Tree', table: 'Table', text: 'Text', hex: 'Hex',
   search_ph: 'Search keys and values…', keys: 'Keys', values: 'Values', case: 'Match case',
   no_results: 'No results', results_capped: 'Showing the first {n}',
-  theme_light: 'Light mode', theme_dark: 'Dark mode', language: 'Language',
+  theme_light: 'Light mode', theme_dark: 'Dark mode',
   welcome_title: 'Drop a .json or a save file here',
   welcome_sub: 'Base64, gzip and zlib files are detected too, and saved back in their original format.',
   welcome_open: 'Open file…', recent: 'Recent', loading: 'Loading…',
@@ -219,6 +219,18 @@ const en: Dict = {
   open_failed: 'Could not open: {e}', web_download: 'Downloaded as {n}',
   format_comments: 'Formatting removes comments. You can undo it with Ctrl+Z.',
   shortcuts: 'Shortcuts', sc_list: 'Ctrl+O open · Ctrl+S save · Ctrl+F search · F3 next · Ctrl+Z / Ctrl+Y undo and redo · ←→ collapse and expand · F2 rename · Del delete',
+};
+
+/** Texts of the common base that are different here: this app keeps its settings in the Windows profile, not next to the exe. */
+export const BASE_TEXTS = {
+  en: {
+    'base.keepData': 'Your settings and recent files are kept in your Windows user profile, so there is nothing else to copy.',
+    'base.updatesHint': 'Asks GitHub once a day at most. It sends nothing about you, your files or your keys.',
+  },
+  es: {
+    'base.keepData': 'Tus ajustes y archivos recientes se guardan en tu perfil de usuario de Windows, así que no hay que copiar nada más.',
+    'base.updatesHint': 'Pregunta a GitHub una vez al día como mucho. No envía nada sobre ti, tus archivos ni tus claves.',
+  },
 };
 
 export type TKey = keyof Dict;

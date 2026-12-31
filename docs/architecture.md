@@ -9,7 +9,7 @@
 │        │                                                 │
 │        ├── lib/host.ts ──invoke──► Rust (src-tauri)      │
 │        │                          read_file / write_file │
-│        │                          startup_file           │
+│        │                          startup_file, open_url │
 │        └── lib/rpc.ts ──postMessage──► Web Worker        │
 │                                   core/worker.ts         │
 │                                   core/detect.ts, codec  │
@@ -25,6 +25,7 @@
 | Native | `src-tauri/` | Tauri crates | — |
 | Core | `src/core/` | only `src/core/` | React, `lib/`, `components/`, Tauri |
 | Bridge | `src/lib/rpc.ts`, `src/lib/host.ts` | `core/types.ts` (types only), Tauri | `components/` |
+| Common base | `src/common/` | nothing outside its folder | Anything of this app: it is copied unchanged between apps |
 | UI helpers | `src/lib/` | `core/types.ts` (types), `core/parser.ts` (only `T_*` and `isContainer`) | `components/`, `hooks/`, React except types |
 | Hooks | `src/hooks/` | `lib/`, React | `components/` |
 | Interface | `src/components/`, `src/App.tsx` | `lib/`, `hooks/`, `core/types.ts`, `core/parser.ts` (only `T_*` and `isContainer`) | `core/doc.ts`, `core/detect.ts` |

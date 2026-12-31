@@ -105,3 +105,9 @@ Each entry: what happened → cause → fix → how to avoid it. Read it before 
 - **Cause:** `looksLikeJsonStart` treats any leading digit or `-` (and `//`) as JSON. Standard Base64 starts with a digit about one time in six.
 - **Fix:** if the text is all Base64 and is not a bare number (`isBareNumber`), it is not JSON; detection goes on to the Base64 and entropy checks. Fixed tests in `core.test.ts`.
 - **Rule:** format sniffing by the first byte must be tested with every first character the other formats can produce, not only the common ones (see E-009).
+
+## E-020 · The check for new versions ran twice at start, 2026-12-31
+- **What happened:** in development, GitHub was asked twice at every first start.
+- **Cause:** the check was in an effect, and React's `StrictMode` runs effects twice.
+- **Fix:** it starts once in `lib/base.ts` (`startCheck`); the effect only waits for its result.
+- **Rule:** work that must happen once per start goes in a module, not in an effect.
