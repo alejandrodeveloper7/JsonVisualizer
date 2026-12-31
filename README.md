@@ -47,7 +47,7 @@ A portable Windows viewer and editor for JSON and save files, built for Unity de
   - Saving encrypts the file the same way again.
   - The key is never stored.
 - **BinaryWriter saves:** describe the fields in a small schema (`version: int`, `items: Item[]` and so on). The app reads the file, edits it and writes it back byte for byte. When the schema does not fit, it says which field and byte failed.
-- **Interface:** English and Spanish, light and dark themes, a color for the app of your choice, drag and drop, and "Open with".
+- **Interface:** English and Spanish, dark theme, background and accent colors of your choice, drag and drop, and "Open with".
 - **New versions:** a notice inside the app when there is one. It can be turned off.
 - **Private:** your files and keys never leave your PC. The only connection asks GitHub, once a day at most, whether there is a new version. The app keeps its settings, the paths of recent files and the schemas you write in your Windows user profile.
 
@@ -62,7 +62,7 @@ Something does not work, or you have an idea? [Open an issue](../../issues/new/c
   - `detect.ts`: layer detection, and re-applying the layers on save.
   - `doc.ts`: the document model. It covers visible rows, search, tables, paths, format-preserving edits, and undo/redo.
   - Codecs (`msgpack.ts`, `bplist.ts`, `nrbf.ts`, `schema.ts`) and ciphers (`cipher.ts`, `unlock.ts` and the pure cipher modules).
-- `src/common/`: language, app color and new versions, shared by several apps.
+- `src/common/`: language, colors and new versions, shared by several apps.
 - `src/lib/`: UI helpers without React (paths, formatting, JSON values, host, RPC, i18n).
 - `src/hooks/`: reusable hooks (preferences, recent files, toasts, shortcuts).
 - `src/components/`: the interface (virtualized tree, table, text, hex, detail panel, bars).

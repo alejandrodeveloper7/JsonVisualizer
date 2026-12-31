@@ -218,3 +218,8 @@ Format: context → decision → reason → consequences. Decisions are never de
 ## ADR-042 · Connections of the window and Windows manifest (2026-12-31)
 - **Decision:** `connect-src` allows the app itself, `https://api.github.com` and Tauri's own channel (`ipc:`). `open_url` in Rust opens only pages of this repository. The `.exe` has a full manifest (normal user, Windows 10/11, per-monitor DPI, long paths).
 - **Reason:** without a `connect-src`, the policy blocked Tauri's normal channel and it used a slower one. An explicit manifest makes the `.exe` less suspicious to antivirus programs.
+
+## ADR-043 · One dark theme with a background color (2026-12-31)
+- **Decision:** the light theme and its button are gone. Settings has the background color, six dark ones besides the original, next to the accent. It replaces what ADR-040 says about themes.
+- **Reason:** the sibling apps are dark, and two themes meant checking every color twice. A background color gives more to choose with one set of rules.
+- **Details:** only the hue of the background is used. Every grey in `GREYS` (`lib/base.ts`) keeps its place between dark and light and gets a bit more light, so text stays readable. The colors of keys and values do not change. Styles load before the app, because the base reads the original greys when it starts.

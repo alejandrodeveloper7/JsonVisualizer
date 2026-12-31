@@ -1,17 +1,4 @@
 :root {
-  --bg: #f5f6f8; --panel: #ffffff; --panel2: #fafbfc; --border: #e2e5ea; --border2: #d3d8df;
-  --text: #1c2230; --muted: #687184; --faint: #9aa2b1;
-  --accent: #4a63e7; --accent-bg: #eef1ff; --on-accent: #fff;
-  --sel: #e3e9ff; --sel-border: #b8c5ff; --hover: #f1f3f7; --hit: #fff3c4; --mark: #ffd84d;
-  --k: #96401f; --str: #2a7a45; --num: #1f5fc4; --bool: #8a38c2; --null: #8a8f9a;
-  --good: #1f8a4c; --warn: #b7791f; --bad: #d03b3b; --bad-bg: #fdecec; --warn-bg: #fdf5e6;
-  --guide: #e7eaef; --shadow: 0 8px 30px rgba(20, 28, 45, .14);
-  --mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'JetBrains Mono', 'SF Mono', Menlo, monospace;
-  --ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
-  --mut: var(--muted); --line: var(--border2); /* names used by src/common */
-  color-scheme: light;
-}
-[data-theme='dark'] {
   --bg: #15171c; --panel: #1b1e24; --panel2: #20232a; --border: #2b2f38; --border2: #3a3f4a;
   --text: #e2e6ee; --muted: #8e97a8; --faint: #636b7a;
   --accent: #7b8fff; --accent-bg: #262c45; --on-accent: #0f1220;
@@ -19,13 +6,14 @@
   --k: #e9ad7c; --str: #87d39a; --num: #80b4ff; --bool: #c99bff; --null: #8f96a3;
   --good: #5fcf8c; --warn: #e8b04a; --bad: #ff7272; --bad-bg: #3a2023; --warn-bg: #342b1b;
   --guide: #262a32; --shadow: 0 10px 34px rgba(0, 0, 0, .5);
+  --mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+  --ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --mut: var(--muted); --line: var(--border2); /* names used by src/common */
   color-scheme: dark;
 }
 
-/* A color chosen by the person arrives as an inline --accent on <html>, made for dark themes. The tints follow it, and on the
-   light theme <body> gets a darker one. */
-[data-own-accent] { --accent-bg: color-mix(in oklab, var(--accent) 16%, var(--panel)); --sel: color-mix(in oklab, var(--accent) 24%, var(--panel)); --sel-border: color-mix(in oklab, var(--accent) 45%, var(--panel)); --accent-light: oklch(from var(--accent) min(l, .5) c h); }
-[data-own-accent]:not([data-theme='dark']) body { --accent: var(--accent-light); --on-accent: #fff; }
+/* A color chosen by the person arrives as an inline --accent on <html>. The tints follow it, and the background too. */
+[data-own-accent], [data-own-back] { --accent-bg: color-mix(in oklab, var(--accent) 16%, var(--panel)); --sel: color-mix(in oklab, var(--accent) 24%, var(--panel)); --sel-border: color-mix(in oklab, var(--accent) 45%, var(--panel)); }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }

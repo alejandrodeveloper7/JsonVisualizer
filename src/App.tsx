@@ -27,15 +27,11 @@ import { ConfirmModal } from './components/Modal';
 import { SettingsModal, UpdateModal } from './components/BaseDialogs';
 
 type View = 'tree' | 'table' | 'text' | 'hex';
-type Theme = 'light' | 'dark';
-
-const sysDark = () => window.matchMedia?.('(prefers-color-scheme: dark)').matches;
 
 export default function App() {
   const [lang, setLang] = useState(baseLang);
   const [newVersion, setNewVersion] = useState<string | null>(null);
   const [baseDialog, setBaseDialog] = useState<null | 'settings' | 'update'>(null);
-  const [theme, setTheme] = useStoredState<Theme>('theme', () => (sysDark() ? 'dark' : 'light'));
   const t = useCallback((k: string, v?: Record<string, string | number>) => translate(lang, k, v), [lang]);
 
   const [info, setInfo] = useState<DocInfo | null>(null);
@@ -65,7 +61,6 @@ export default function App() {
   const backedUp = useRef(new Set<string>());
   const dirtyRef = useRef(false);
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
   useEffect(() => {
@@ -434,7 +429,6 @@ export default function App() {
               onFind={runSearch} onClear={clearSearch} />
           )}
           <div className="tgroup">
-            <button className="tbtn icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={theme === 'dark' ? t('theme_light') : t('theme_dark')}><Icon d={theme === 'dark' ? I.sun : I.moon} /></button>
             <button className="tbtn icon" onClick={() => setBaseDialog('settings')} title={base.t('base.settings')}><Icon d={I.settings} /></button>
             {newVersion && <button className="btn small primary" onClick={() => setBaseDialog('update')}>{base.t('base.foundShort', newVersion)}</button>}
           </div>

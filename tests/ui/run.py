@@ -35,9 +35,9 @@ class App:
         page.on('pageerror', lambda e: self.errors.append(str(e)))
         page.on('console', lambda m: self.errors.append('console: ' + m.text) if m.type == 'error' else None)
 
-    async def start(self, theme='light'):
+    async def start(self):
         await self.pg.goto(URL)
-        await self.pg.evaluate(f"localStorage.setItem('jv.lang', '\"{self.lang}\"'); localStorage.setItem('jv.theme', '\"{theme}\"')")
+        await self.pg.evaluate(f"localStorage.setItem('jv.lang', '\"{self.lang}\"')")
         await self.pg.reload()
 
     async def open(self, path, wait='.status', timeout=30000):
@@ -64,7 +64,7 @@ class App:
 
 async def edit_and_save(app: App):
     """Tree, table edit, search, embedded JSON, rename, delete, save keeps everything else."""
-    await app.start('dark')
+    await app.start()
     await app.open(FIX / 'save.json', wait='.trow')
     await app.expand('player')
     await app.pg.click('.trow:has-text("inventory") .badge.tbl'); await app.pg.wait_for_timeout(400)
@@ -251,31 +251,34 @@ async def other_ciphers(app: App):
     check(len(raw) % 8 == 0 and raw[:8] == (FIX / 'save_blowfish.sav').read_bytes()[:8], 'saved as Blowfish-CBC with the same IV in front')
 
 async def settings(app: App):
-    """Settings: language, app color in both themes, old language kept, new version notice and its dialog."""
+    """Settings: language, background and accent colors, old language kept, new version notice and its dialog."""
     asked = []
     async def release(route):
         asked.append(route.request.url)
         await route.fulfill(json={'tag_name': 'v9.1.0'}, headers={'access-control-allow-origin': '*'})
     await app.pg.route('https://api.github.com/**', release)
     await app.pg.add_init_script(FAKE_TAURI)
-    await app.pg.add_init_script("if (!localStorage.length) { localStorage.setItem('jv.lang', '\"es\"'); localStorage.setItem('jv.theme', '\"light\"'); }")
+    await app.pg.add_init_script("if (!localStorage.length) { localStorage.setItem('jv.lang', '\"es\"'); }")
     pg = app.pg
     await pg.goto(URL)
     update = pg.locator('.toolbar .btn.primary')
     await update.wait_for(timeout=5000)
     check('9.1.0' in await update.inner_text() and len(asked) == 1, 'new version shown after asking GitHub once')
     check(await pg.locator('.welcome .btn.primary').inner_text() == 'Abrir archivo…', 'language chosen before the common base is kept')
-    await pg.click('[title="Ajustes"]'); await app.shot('settings_light')
+    await pg.click('[title="Ajustes"]'); await app.shot('settings')
     accent = "getComputedStyle(document.querySelector('.modal .btn.primary')).backgroundColor"
     before = await pg.evaluate(accent)
     await pg.click('.base-color[title=amber]'); await pg.wait_for_timeout(100)
-    check(await pg.evaluate(accent) != before, 'app color changes the main button'); await app.shot('settings_light_amber')
+    check(await pg.evaluate(accent) != before, 'app color changes the main button'); await app.shot('settings_amber')
     await pg.select_option('.base select', 'en'); await pg.wait_for_timeout(100)
     check('Settings' in await pg.locator('.modal-title').inner_text() and await pg.locator('.welcome .btn.primary').inner_text() == 'Open file…', 'language changes at once')
     await pg.click('.base .base-group:last-child button')
     check((await pg.evaluate('window.opened'))[-1].endswith('/JsonVisualizer/blob/main/LICENSE'), 'License opens its page')
     await pg.keyboard.press('Escape')
-    await pg.click('[title="Dark mode"]'); await pg.click('[title="Settings"]'); await app.shot('settings_dark_amber')
+    back = "getComputedStyle(document.body).backgroundColor"
+    before = await pg.evaluate(back)
+    await pg.click('[title="Settings"]'); await pg.click('[data-kind=back] [title=plum]')
+    check(await pg.evaluate(back) != before, 'the background color changes the window'); await app.shot('settings_plum')
     await pg.keyboard.press('Escape'); await update.click(); await app.shot('new_version')
     await pg.click('text=Skip this version')
     check(await update.count() == 0, 'a skipped version is not shown again')
