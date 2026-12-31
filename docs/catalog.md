@@ -37,13 +37,13 @@ Browser APIs the core relies on: `crypto.subtle` (AES-GCM, PBKDF2, SHA, HMAC), `
 | Document model | `core/doc.ts` → `class Doc` | Visible rows, expansion, search, tables, paths, Newtonsoft, editing by splice, undo/redo, serialization | Any operation on the open document |
 | Worker RPC | `core/worker.ts` + `lib/rpc.ts` → `core.*` | Typed async calls to the `Doc`, transfers `Uint8Array` | Every new core operation: add it to `api` (worker) **and** to `core` (rpc) |
 | Host | `lib/host.ts` | Open, save, save as, startup file, title, drag and drop, close, clipboard, `store` | Anything that depends on Tauri or the browser |
-| Light persistence | `lib/host.ts` → `store`; `hooks/useStoredState` | `localStorage` with the `jv.` prefix (theme, panel width, recent files). Language and app color belong to the common base | Any preference: use `useStoredState`, not `store` by hand |
+| Light persistence | `lib/host.ts` → `store`; `hooks/useStoredState` | `localStorage` with the `jv.` prefix (panel width, recent files). Language and colors belong to the common base | Any preference: use `useStoredState`, not `store` by hand |
 | JSON values typed by the user | `lib/jsonValue.ts` | Editor types (`EType`), number validation, text → literal | Every field that edits a value |
 | Toasts | `hooks/useToast.ts` | `useToast()`, `makeCopier()` | Short messages and "copied" |
 | i18n | `lib/i18n.ts` → `translate`, `useT`, `LangCtx` | `es`/`en` dictionaries with `{n}` variables | All visible text |
 | Virtual list | `components/VirtualList.tsx` | Fixed-height rows, scaled scrolling for millions of rows, sticky header | Any long list or table |
-| Common base | `src/common/` (the same folder in several apps, see its `README.md`), `src/lib/base.ts` → `base`, `baseLang`, `onBaseChange`, `startCheck` | Language, app color, new versions, bugs and ideas. Its texts are `base.t()`; the ones that differ here are `BASE_TEXTS` in `lib/i18n.ts` | Any setting that all apps should have |
-| Themes | `src/styles.css` | CSS variables (`--bg`, `--k`, `--str`…) and `data-theme` on `<html>` | New colors: add a variable, not loose hex values |
+| Common base | `src/common/` (the same folder in several apps, see its `README.md`), `src/lib/base.ts` → `base`, `baseLang`, `onBaseChange`, `startCheck` | Language, background and accent colors (`GREYS`: the variables that follow the background), new versions, bugs and ideas. Its texts are `base.t()`; the ones that differ here are `BASE_TEXTS` in `lib/i18n.ts` | Any setting that all apps should have |
+| Colors | `src/styles.css` | CSS variables (`--bg`, `--k`, `--str`…), one dark theme | New colors: add a variable, not loose hex values. A grey also goes in `GREYS` (`lib/base.ts`) |
 | Safe saving | `src-tauri/src/main.rs` → `write_file` | `.bak`, temp file + atomic rename | Any write to disk |
 
 ## Modules and public API

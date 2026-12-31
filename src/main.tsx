@@ -1,8 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
 import './common/common.css';
-import './styles.css';
+import './styles.css'; // before the app: the common base reads its colors when it starts
+import App from './App';
 
 // Disable the default WebView context menu everywhere except text fields.
 window.addEventListener('contextmenu', (e) => {

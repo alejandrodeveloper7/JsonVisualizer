@@ -8,7 +8,7 @@ const es = {
   format: 'Formatear', minify: 'Minificar', tree: 'Árbol', table: 'Tabla', text: 'Texto', hex: 'Hex',
   search_ph: 'Buscar claves y valores…', keys: 'Claves', values: 'Valores', case: 'Distinguir mayúsculas',
   no_results: 'Sin resultados', results_capped: 'Mostrando los primeros {n}',
-  theme_light: 'Modo claro', theme_dark: 'Modo oscuro',
+ 
   welcome_title: 'Arrastra aquí un .json o una partida guardada',
   welcome_sub: 'También detecta archivos en Base64, gzip o zlib y los guarda en su formato original.',
   welcome_open: 'Abrir archivo…', recent: 'Recientes', loading: 'Cargando…',
@@ -123,7 +123,7 @@ const en: Dict = {
   format: 'Format', minify: 'Minify', tree: 'Tree', table: 'Table', text: 'Text', hex: 'Hex',
   search_ph: 'Search keys and values…', keys: 'Keys', values: 'Values', case: 'Match case',
   no_results: 'No results', results_capped: 'Showing the first {n}',
-  theme_light: 'Light mode', theme_dark: 'Dark mode',
+ 
   welcome_title: 'Drop a .json or a save file here',
   welcome_sub: 'Base64, gzip and zlib files are detected too, and saved back in their original format.',
   welcome_open: 'Open file…', recent: 'Recent', loading: 'Loading…',
